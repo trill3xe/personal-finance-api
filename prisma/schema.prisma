@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OperationType {
+  INCOME
+  EXPENSE
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  name         String
+  passwordHash String        @map("password_hash")
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  accounts     Account[]
+  categories   Category[]
+  transactions Transaction[]
+
+  @@map("users")
+}
+
+model Account {
+  id           Int           @id @default(autoincrement())
+  userId       Int           @map("user_id")
+  name         String
+  currency     String        @default("KZT")
+  balance      Int           @default(0)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("accounts")
+}
+
+model Category {
+  id           Int           @id @default(autoincrement())
+  userId       Int?          @map("user_id")
+  title        String
+  type         OperationType
+  isSystem     Boolean       @default(false) @map("is_system")
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("categories")
+}
+
+model Transaction {
+  id              Int           @id @default(autoincrement())
+  userId          Int           @map("user_id")
+  accountId       Int           @map("account_id")
+  categoryId      Int           @map("category_id")
+  type            OperationType
+  amount          Int
+  description     String?
+  transactionDate DateTime      @default(now()) @map("transaction_date")
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account  Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@map("transactions")
+}
