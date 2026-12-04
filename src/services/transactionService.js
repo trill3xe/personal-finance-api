@@ -269,7 +269,6 @@ export async function deleteTransaction(rawId, currentUser) {
     throw ApiError.forbidden('Вы не можете удалить чужую операцию');
   }
 
-  // Возвращаем баланс счёта в исходное состояние
   const revertDelta = existing.type === 'INCOME' ? -existing.amount : existing.amount;
 
   if (existing.account.balance + revertDelta < 0) {

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img">
+  <rect width="760" height="340" rx="14" fill="#f5f7f4"/>
+  <rect width="144" height="340" rx="14" fill="#10392c"/>
+  <rect x="18" y="18" width="26" height="26" rx="9" fill="#c9efda"/>
+  <text x="31" y="37" text-anchor="middle" fill="#164b3a" font-family="Arial,sans-serif" font-size="18" font-weight="700">$</text>
+  <text x="53" y="37" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="700">cash</text>
+  <text x="28" y="97" fill="#b7c9bd" font-family="Arial,sans-serif" font-size="12">Обзор</text>
+  <text x="28" y="133" fill="#b7c9bd" font-family="Arial,sans-serif" font-size="12">Операции</text>
+  <text x="28" y="169" fill="#b7c9bd" font-family="Arial,sans-serif" font-size="12">Мои счета</text>
+  <rect x="12" y="185" width="120" height="34" rx="8" fill="#315c49"/>
+  <text x="28" y="207" fill="#fff" font-family="Arial,sans-serif" font-size="12">Категории</text>
+  <text x="176" y="39" fill="#1d2924" font-family="Arial,sans-serif" font-size="18" font-weight="700">Категории</text>
+  <text x="176" y="59" fill="#829089" font-family="Arial,sans-serif" font-size="10">Разложите финансы по понятным направлениям</text>
+  <rect x="603" y="22" width="131" height="31" rx="7" fill="#23704d"/>
+  <text x="668" y="42" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="10" font-weight="700">+ Добавить категорию</text>
+  <rect x="176" y="78" width="558" height="102" rx="12" fill="#fff" stroke="#e8ede9"/>
+  <text x="194" y="104" fill="#1d2924" font-family="Arial,sans-serif" font-size="13" font-weight="700">Доходы</text>
+  <text x="194" y="120" fill="#829089" font-family="Arial,sans-serif" font-size="9">Источники поступлений</text>
+  <rect x="194" y="135" width="152" height="30" rx="7" fill="#f8faf8" stroke="#e8ede9"/>
+  <text x="207" y="154" fill="#23704d" font-family="Arial,sans-serif" font-size="10">↗</text>
+  <text x="225" y="154" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Зарплата</text>
+  <rect x="176" y="192" width="558" height="130" rx="12" fill="#fff" stroke="#e8ede9"/>
+  <text x="194" y="218" fill="#1d2924" font-family="Arial,sans-serif" font-size="13" font-weight="700">Расходы</text>
+  <text x="194" y="234" fill="#829089" font-family="Arial,sans-serif" font-size="9">Направления трат</text>
+  <rect x="194" y="249" width="152" height="30" rx="7" fill="#f8faf8" stroke="#e8ede9"/>
+  <text x="207" y="268" fill="#bd7149" font-family="Arial,sans-serif" font-size="10">↘</text>
+  <text x="225" y="268" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Продукты</text>
+  <rect x="356" y="249" width="152" height="30" rx="7" fill="#f8faf8" stroke="#e8ede9"/>
+  <text x="369" y="268" fill="#bd7149" font-family="Arial,sans-serif" font-size="10">↘</text>
+  <text x="387" y="268" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Транспорт</text>
+  <rect x="245" y="83" width="391" height="236" rx="12" fill="#fff" stroke="#dfe7e1"/>
+  <text x="267" y="111" fill="#1d2924" font-family="Arial,sans-serif" font-size="15" font-weight="700">Новая категория</text>
+  <text x="267" y="130" fill="#829089" font-family="Arial,sans-serif" font-size="9">Создайте категорию для операций</text>
+  <text x="267" y="159" fill="#67756c" font-family="Arial,sans-serif" font-size="9" font-weight="700">Название</text>
+  <rect x="267" y="166" width="347" height="30" rx="6" fill="#fff" stroke="#dfe7e1"/>
+  <text x="279" y="185" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Например, Путешествия</text>
+  <text x="267" y="218" fill="#67756c" font-family="Arial,sans-serif" font-size="9" font-weight="700">Тип</text>
+  <rect x="267" y="225" width="347" height="30" rx="6" fill="#fff" stroke="#7da68b" stroke-width="1.5"/>
+  <text x="279" y="244" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Расход</text>
+  <path d="m596 237 5 5 5-5" fill="none" stroke="#829089" stroke-width="1.5"/>
+  <rect x="488" y="270" width="126" height="31" rx="7" fill="#23704d"/>
+  <text x="551" y="290" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="10" font-weight="700">Создать категорию</text>
+</svg>

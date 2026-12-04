@@ -118,6 +118,16 @@ async function main() {
         ],
     });
 
+    await prisma.$queryRaw`
+        SELECT setval(pg_get_serial_sequence('users', 'id'), COALESCE((SELECT MAX(id) FROM "users"), 1), EXISTS (SELECT 1 FROM "users"))
+        UNION ALL
+        SELECT setval(pg_get_serial_sequence('accounts', 'id'), COALESCE((SELECT MAX(id) FROM "accounts"), 1), EXISTS (SELECT 1 FROM "accounts"))
+        UNION ALL
+        SELECT setval(pg_get_serial_sequence('categories', 'id'), COALESCE((SELECT MAX(id) FROM "categories"), 1), EXISTS (SELECT 1 FROM "categories"))
+        UNION ALL
+        SELECT setval(pg_get_serial_sequence('transactions', 'id'), COALESCE((SELECT MAX(id) FROM "transactions"), 1), EXISTS (SELECT 1 FROM "transactions"));
+    `;
+
     console.log('\nSeed завершён. Фиксированные test-ID:');
     console.log('Пользователи:');
     console.log('  1 admin@finance.com / FinanceAdmin123!');

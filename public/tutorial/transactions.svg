@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img">
+  <rect width="760" height="340" rx="14" fill="#f5f7f4"/>
+  <rect width="144" height="340" rx="14" fill="#10392c"/>
+  <rect x="18" y="18" width="26" height="26" rx="9" fill="#c9efda"/>
+  <text x="31" y="37" text-anchor="middle" fill="#164b3a" font-family="Arial,sans-serif" font-size="18" font-weight="700">$</text>
+  <text x="53" y="37" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="700">cash</text>
+  <text x="28" y="97" fill="#b7c9bd" font-family="Arial,sans-serif" font-size="12">Обзор</text>
+  <rect x="12" y="113" width="120" height="34" rx="8" fill="#315c49"/>
+  <text x="28" y="135" fill="#fff" font-family="Arial,sans-serif" font-size="12">Операции</text>
+  <text x="28" y="171" fill="#b7c9bd" font-family="Arial,sans-serif" font-size="12">Мои счета</text>
+  <text x="28" y="207" fill="#b7c9bd" font-family="Arial,sans-serif" font-size="12">Категории</text>
+  <text x="176" y="39" fill="#1d2924" font-family="Arial,sans-serif" font-size="18" font-weight="700">Новая операция</text>
+  <text x="176" y="59" fill="#829089" font-family="Arial,sans-serif" font-size="10">Запишите доход или расход</text>
+  <rect x="190" y="76" width="389" height="246" rx="12" fill="#fff" stroke="#e8ede9"/>
+  <text x="211" y="101" fill="#67756c" font-family="Arial,sans-serif" font-size="9" font-weight="700">ТИП ОПЕРАЦИИ</text>
+  <rect x="211" y="108" width="166" height="31" rx="6" fill="#fff" stroke="#dfe7e1"/>
+  <text x="223" y="128" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Расход</text>
+  <text x="354" y="128" fill="#829089" font-family="Arial,sans-serif" font-size="10">⌄</text>
+  <text x="392" y="101" fill="#67756c" font-family="Arial,sans-serif" font-size="9" font-weight="700">СЧЁТ</text>
+  <rect x="392" y="108" width="166" height="31" rx="6" fill="#fff" stroke="#dfe7e1"/>
+  <text x="404" y="128" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Основная карта</text>
+  <text x="535" y="128" fill="#829089" font-family="Arial,sans-serif" font-size="10">⌄</text>
+  <text x="211" y="160" fill="#67756c" font-family="Arial,sans-serif" font-size="9" font-weight="700">КАТЕГОРИЯ</text>
+  <rect x="211" y="167" width="347" height="31" rx="6" fill="#fff" stroke="#dfe7e1"/>
+  <text x="223" y="187" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Продукты и кафе</text>
+  <text x="535" y="187" fill="#829089" font-family="Arial,sans-serif" font-size="10">⌄</text>
+  <text x="211" y="219" fill="#67756c" font-family="Arial,sans-serif" font-size="9" font-weight="700">СУММА</text>
+  <rect x="211" y="226" width="166" height="31" rx="6" fill="#fff" stroke="#7da68b" stroke-width="1.5"/>
+  <text x="223" y="246" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">15 000</text>
+  <text x="392" y="219" fill="#67756c" font-family="Arial,sans-serif" font-size="9" font-weight="700">ДАТА</text>
+  <rect x="392" y="226" width="166" height="31" rx="6" fill="#fff" stroke="#dfe7e1"/>
+  <text x="404" y="246" fill="#1d2924" font-family="Arial,sans-serif" font-size="10">Сегодня</text>
+  <text x="211" y="279" fill="#67756c" font-family="Arial,sans-serif" font-size="9" font-weight="700">ОПИСАНИЕ</text>
+  <rect x="211" y="286" width="347" height="24" rx="6" fill="#fff" stroke="#dfe7e1"/>
+  <text x="223" y="302" fill="#829089" font-family="Arial,sans-serif" font-size="9">Например, продукты на неделю</text>
+  <rect x="606" y="91" width="128" height="73" rx="10" fill="#eaf3ed"/>
+  <text x="620" y="113" fill="#164b3a" font-family="Arial,sans-serif" font-size="10" font-weight="700">Баланс изменится</text>
+  <text x="620" y="132" fill="#397953" font-family="Arial,sans-serif" font-size="12" font-weight="700">−15 000 ₸</text>
+  <text x="620" y="149" fill="#829089" font-family="Arial,sans-serif" font-size="8">после сохранения</text>
+</svg>

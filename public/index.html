@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f7f4" />
+  <meta name="description" content="Управляйте счетами, доходами и расходами в одном месте." />
+  <title>cash - личные финансы</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/app.js" defer></script>
+</head>
+
+<body>
+  <div id="app">
+    <div class="boot-screen">
+      <div class="brand-mark">$</div>
+      <span>Загружаем ваш кабинет…</span>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="tutorial-root">
+    <div class="modal-backdrop tutorial-backdrop" data-tutorial-backdrop hidden>
+      <section class="modal tutorial-modal" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+        <div class="tutorial-header">
+          <div>
+            <span class="eyebrow" data-tutorial-counter>Знакомство с cash · 1 из 5</span>
+            <h2 id="tutorial-title" data-tutorial-title>Обзор финансов</h2>
+          </div>
+          <button class="modal-close" type="button" data-tutorial-close aria-label="Закрыть инструкцию">×</button>
+        </div>
+        <div class="tutorial-progress" aria-hidden="true"><span data-tutorial-progress></span></div>
+        <div class="tutorial-steps">
+          <article class="tutorial-step" data-tutorial-step data-title="Обзор финансов">
+            <div class="tutorial-image-frame">
+              <img src="/tutorial/overview.svg"
+                alt="Иллюстрация страницы обзора с балансом, доходами, расходами и графиком" />
+            </div>
+            <div class="tutorial-description">
+              <p>На главной странице собраны балансы счетов, общие доходы и расходы, график за последние месяцы и
+                последние операции.</p>
+              <div class="tutorial-note">Чтобы вернуться сюда из любого раздела, выберите «Обзор» в меню.</div>
+            </div>
+          </article>
+          <article class="tutorial-step" data-tutorial-step data-title="Счета и баланс" hidden>
+            <div class="tutorial-image-frame">
+              <img src="/tutorial/accounts.svg" alt="Иллюстрация списка счетов и окна изменения текущего баланса" />
+            </div>
+            <div class="tutorial-description">
+              <p>В разделе «Мои счета» создайте карту или наличный счёт. В карточке счёта можно изменить название,
+                валюту и текущий баланс.</p>
+              <div class="tutorial-note">Ручная корректировка баланса не создаёт запись в истории операций.</div>
+            </div>
+          </article>
+          <article class="tutorial-step" data-tutorial-step data-title="Категории" hidden>
+            <div class="tutorial-image-frame">
+              <img src="/tutorial/categories.svg" alt="Иллюстрация раздела категорий и формы создания категории" />
+            </div>
+            <div class="tutorial-description">
+              <p>В разделе «Категории» собраны отдельные списки доходов и расходов. Нажми «Добавить категорию», укажи название и выбери её тип.</p>
+              <div class="tutorial-note">При создании операции выбирай категорию того же типа. Список категорий обновляется вместе с типом операции.</div>
+            </div>
+          </article>
+          <article class="tutorial-step" data-tutorial-step data-title="Записывайте операции" hidden>
+            <div class="tutorial-image-frame">
+              <img src="/tutorial/transactions.svg" alt="Иллюстрация формы создания расходной операции" />
+            </div>
+            <div class="tutorial-description">
+              <p>Нажмите «Новая операция», выберите тип, счёт и категорию, укажите сумму и дату. Для расхода баланс
+                уменьшается, для дохода — увеличивается.</p>
+              <div class="tutorial-note">Для новой операции сначала нужен счёт и хотя бы одна категория подходящего типа.</div>
+            </div>
+          </article>
+          <article class="tutorial-step" data-tutorial-step data-title="История операций" hidden>
+            <div class="tutorial-image-frame">
+              <img src="/tutorial/history.svg" alt="Иллюстрация истории операций с поиском и фильтром по типу" />
+            </div>
+            <div class="tutorial-description">
+              <p>В разделе «Операции» ищи записи по описанию или счёту и фильтруй их по типу. Категорию каждой операции видно под её описанием.</p>
+              <div class="tutorial-note">Операцию можно изменить или удалить кнопками справа в строке.</div>
+            </div>
+          </article>
+        </div>
+        <div class="tutorial-footer">
+          <button class="button button-primary" type="button" data-tutorial-nav="previous" disabled>← Назад</button>
+          <div class="tutorial-dots" data-tutorial-dots aria-label="Шаг 1 из 5">
+            <span class="active" aria-current="step"></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <button class="button button-primary" type="button" data-tutorial-nav="next">Далее →</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="toast-root" aria-live="polite"></div>
+</body>
+
+</html>

@@ -109,6 +109,15 @@ export async function updateAccount(rawId, payload, currentUser) {
     }
   }
 
+  if (payload.balance !== undefined) {
+    const balance = Number(payload.balance);
+    if (!Number.isInteger(balance) || balance < 0) {
+      errors.balance = 'Баланс должен быть целым неотрицательным числом';
+    } else {
+      data.balance = balance;
+    }
+  }
+
   if (Object.keys(errors).length > 0) {
     throw ApiError.badRequest('Ошибка валидации обновления счёта', errors);
   }
