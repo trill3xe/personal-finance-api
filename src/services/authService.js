@@ -21,11 +21,11 @@ export async function registerUser({ email, password, name }) {
   if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
     errors.email = 'Укажите корректный email';
   }
-  if (typeof password !== 'string' || password.length < 6) {
-    errors.password = 'Пароль должен содержать минимум 6 символов';
+  if (typeof password !== 'string' || password.length < 8) {
+    errors.password = 'Пароль должен содержать минимум 8 символов';
   }
-  if (!trimmedName || trimmedName.length < 2) {
-    errors.name = 'Имя должно содержать минимум 2 символа';
+  if (!trimmedName) {
+    errors.name = 'Укажите имя';
   }
 
   if (Object.keys(errors).length > 0) {

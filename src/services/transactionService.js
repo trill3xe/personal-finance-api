@@ -161,10 +161,6 @@ export async function createTransaction(payload, currentUser) {
 
   const type = category.type;
 
-  if (type === 'EXPENSE' && account.balance < amount) {
-    throw ApiError.conflict('Недостаточно средств на счёте для списания');
-  }
-
   const balanceDelta = type === 'INCOME' ? amount : -amount;
 
   const [createdTx] = await prisma.$transaction([
@@ -230,10 +226,6 @@ export async function updateTransaction(rawId, payload, currentUser) {
   const newEffect = existing.type === 'INCOME' ? nextAmount : -nextAmount;
   const netDelta = newEffect - oldEffect;
 
-  if (existing.account.balance + netDelta < 0) {
-    throw ApiError.conflict('Недостаточно средств на счёте после пересчёта суммы');
-  }
-
   const [updatedTx] = await prisma.$transaction([
     prisma.transaction.update({
       where: { id },
@@ -270,10 +262,6 @@ export async function deleteTransaction(rawId, currentUser) {
   }
 
   const revertDelta = existing.type === 'INCOME' ? -existing.amount : existing.amount;
-
-  if (existing.account.balance + revertDelta < 0) {
-    throw ApiError.conflict('Нельзя удалить доходную операцию: средства уже израсходованы');
-  }
 
   await prisma.$transaction([
     prisma.transaction.delete({ where: { id } }),

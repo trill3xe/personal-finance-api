@@ -56,12 +56,12 @@ export async function createAccount(payload, currentUser) {
   const balance = payload.balance !== undefined ? Number(payload.balance) : 0;
 
   const errors = {};
-  if (name.length < 2) errors.name = 'Название счёта должно содержать минимум 2 символа';
+  if (!name) errors.name = 'Укажите название счёта';
   if (currency.length < 3 || currency.length > 5) {
     errors.currency = 'Укажите корректный код валюты (например, KZT, USD, RUB)';
   }
-  if (!Number.isInteger(balance) || balance < 0) {
-    errors.balance = 'Начальный баланс должен быть целым неотрицательным числом';
+  if (!Number.isInteger(balance)) {
+    errors.balance = 'Начальный баланс должен быть целым числом';
   }
 
   if (Object.keys(errors).length > 0) {
@@ -93,8 +93,8 @@ export async function updateAccount(rawId, payload, currentUser) {
   const errors = {};
 
   if (payload.name !== undefined) {
-    if (typeof payload.name !== 'string' || payload.name.trim().length < 2) {
-      errors.name = 'Название счёта должно содержать минимум 2 символа';
+    if (typeof payload.name !== 'string' || !payload.name.trim()) {
+      errors.name = 'Укажите название счёта';
     } else {
       data.name = payload.name.trim();
     }
@@ -111,8 +111,8 @@ export async function updateAccount(rawId, payload, currentUser) {
 
   if (payload.balance !== undefined) {
     const balance = Number(payload.balance);
-    if (!Number.isInteger(balance) || balance < 0) {
-      errors.balance = 'Баланс должен быть целым неотрицательным числом';
+    if (!Number.isInteger(balance)) {
+      errors.balance = 'Баланс должен быть целым числом';
     } else {
       data.balance = balance;
     }

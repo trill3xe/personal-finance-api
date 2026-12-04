@@ -55,7 +55,7 @@ export async function createCategory(payload, currentUser) {
   const type = typeof payload.type === 'string' ? payload.type.trim().toUpperCase() : '';
 
   const errors = {};
-  if (title.length < 2) errors.title = 'Название категории должно содержать минимум 2 символа';
+  if (!title) errors.title = 'Укажите название категории';
   if (!ALLOWED_TYPES.includes(type)) {
     errors.type = 'Тип категории должен быть INCOME или EXPENSE';
   }
@@ -93,8 +93,8 @@ export async function updateCategory(rawId, payload, currentUser) {
 
   const data = {};
   if (payload.title !== undefined) {
-    if (typeof payload.title !== 'string' || payload.title.trim().length < 2) {
-      throw ApiError.badRequest('Название должно содержать минимум 2 символа');
+    if (typeof payload.title !== 'string' || !payload.title.trim()) {
+      throw ApiError.badRequest('Укажите название категории');
     }
     data.title = payload.title.trim();
   }

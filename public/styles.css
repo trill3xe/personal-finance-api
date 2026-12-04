@@ -375,8 +375,13 @@ select:focus-visible {
 }
 
 .today-label {
-  color: var(--muted);
+  color: #111;
   font-size: 13px;
+}
+
+.topbar .icon-button,
+.topbar .icon-button:hover {
+  color: #111;
 }
 
 .main-content {
@@ -391,9 +396,10 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid #29342f;
   padding: 17px 42px 19px;
-  color: var(--muted);
+  color: #d3ddd6;
+  background: #111a16;
   font-size: 11px;
 }
 
@@ -401,9 +407,9 @@ select:focus-visible {
   white-space: nowrap;
 }
 
-.footer-brand span {
-  margin: 0 4px;
-  color: #b6c1ba;
+.footer-copyright {
+  margin-left: 8px;
+  color: #aab8af;
 }
 
 .footer-links {
@@ -418,7 +424,7 @@ select:focus-visible {
 .footer-links button {
   border: 0;
   padding: 0;
-  color: #64766b;
+  color: #c1cec5;
   background: transparent;
   font-size: 11px;
   text-decoration: none;
@@ -426,7 +432,7 @@ select:focus-visible {
 
 .footer-links a:hover,
 .footer-links button:hover {
-  color: var(--green);
+  color: #fff;
   text-decoration: underline;
 }
 
@@ -605,6 +611,10 @@ select:focus-visible {
 
 .primary .stat-meta {
   color: #b5d3c1;
+}
+
+.primary .stat-value.balance-negative {
+  color: #ffb8ae;
 }
 
 .dashboard-grid {
@@ -826,6 +836,13 @@ select:focus-visible {
   white-space: nowrap;
 }
 
+.transaction-description {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.45;
+}
+
 .data-table tr:last-child td {
   border-bottom: 0;
 }
@@ -956,6 +973,18 @@ select:focus-visible {
   margin-top: 15px;
   font: 700 23px Manrope, sans-serif;
   letter-spacing: -.5px;
+}
+
+.balance-negative {
+  color: #c0392b;
+}
+
+.data-table td.balance-negative {
+  color: #c0392b;
+}
+
+.account-card-balance.balance-negative {
+  color: #ffb8ae;
 }
 
 .category-grid {
@@ -1577,6 +1606,21 @@ select:focus-visible {
   .data-table th,
   .data-table td {
     padding: 12px 14px;
+  }
+
+  .transaction-description {
+    width: 42vw;
+    max-width: 220px;
+    font-size: 11px;
+  }
+
+  .activity-name {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .filters {

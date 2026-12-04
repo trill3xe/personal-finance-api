@@ -206,10 +206,9 @@ function renderShell(content) {
 
 function renderFooter() {
   return `<footer class="site-footer">
-    <span class="footer-brand">cash <span>·</span> Ваши финансы, под вашим контролем</span>
+    <span class="footer-brand">cash <span class="footer-copyright">© ${new Date().getFullYear()} · Все права защищены</span></span>
     <div class="footer-links">
       <a href="mailto:example@gmail.com">example@gmail.com</a>
-      <a href="tel:+77750070377">+77750070377</a>
       <button type="button" data-action="show-tutorial">Как пользоваться?</button>
     </div>
   </footer>`;
@@ -240,16 +239,16 @@ function renderStats() {
   return `<div class="stats-grid">
     <article class="stat-card primary">
       <div class="stat-top"><span>Общий баланс · ${escapeHtml(primary[0])}</span><span class="stat-icon">${icon('wallet')}</span></div>
-      <div class="stat-value">${formatMoney(primary[1], primary[0])}</div>
+      <div class="stat-value ${primary[1] < 0 ? 'balance-negative' : ''}">${formatMoney(primary[1], primary[0])}</div>
       <div class="stat-meta">${escapeHtml(balanceMeta)}</div>
     </article>
     <article class="stat-card">
-      <div class="stat-top"><span>Доходы за всё время</span><span class="stat-icon">${icon('arrowDown')}</span></div>
+      <div class="stat-top"><span>Доходы за всё время</span><span class="stat-icon">${icon('arrowUp')}</span></div>
       <div class="stat-value">${formatMoney(summary.totalIncome || 0)}</div>
       <div class="stat-meta">${summary.incomeCount || 0} ${pluralize(summary.incomeCount || 0, ['поступление', 'поступления', 'поступлений'])}</div>
     </article>
     <article class="stat-card">
-      <div class="stat-top"><span>Расходы за всё время</span><span class="stat-icon">${icon('arrowUp')}</span></div>
+      <div class="stat-top"><span>Расходы за всё время</span><span class="stat-icon">${icon('arrowDown')}</span></div>
       <div class="stat-value">${formatMoney(summary.totalExpense || 0)}</div>
       <div class="stat-meta">${summary.expenseCount || 0} ${pluralize(summary.expenseCount || 0, ['списание', 'списания', 'списаний'])}</div>
     </article>
@@ -366,7 +365,7 @@ function renderTransactionTable(transactions, options = {}) {
       <button class="icon-button" type="button" data-action="delete-transaction" data-id="${transaction.id}" aria-label="Удалить операцию">${icon('trash')}</button>
     </div></td>`;
     return `<tr>
-      <td><div class="table-primary">${escapeHtml(transaction.description || category)}</div><div class="table-secondary">${escapeHtml(category)}${owner}</div></td>
+      <td><div class="table-primary transaction-description">${escapeHtml(transaction.description || category)}</div><div class="table-secondary">${escapeHtml(category)}${owner}</div></td>
       <td>${escapeHtml(account)}</td>
       <td><span class="type-pill ${income ? '' : 'expense'}">${income ? 'Доход' : 'Расход'}</span></td>
       <td>${formatDate(transaction.transactionDate)}</td>
@@ -415,7 +414,7 @@ function renderCompactAccounts() {
   return `<div class="table-wrap"><table class="data-table"><thead><tr><th>Название</th><th>Валюта</th><th>Баланс</th><th>Создан</th></tr></thead>
     <tbody>${state.accounts.slice(0, 4).map((account) => `<tr>
       <td><div class="table-primary">${escapeHtml(account.name)}</div></td>
-      <td>${escapeHtml(account.currency)}</td><td class="table-primary">${formatMoney(account.balance, account.currency)}</td><td>${formatDate(account.createdAt)}</td>
+      <td>${escapeHtml(account.currency)}</td><td class="table-primary ${account.balance < 0 ? 'balance-negative' : ''}">${formatMoney(account.balance, account.currency)}</td><td>${formatDate(account.createdAt)}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -462,9 +461,9 @@ function renderAccounts() {
         </div>
         <div class="account-card-name">${escapeHtml(account.name)}</div>
         <div class="account-card-owner">${state.user?.role === 'ADMIN' && account.user ? escapeHtml(account.user.name) : 'Личный счёт'}</div>
-        <div class="account-card-balance">${formatMoney(account.balance, account.currency)}</div>
+        <div class="account-card-balance ${account.balance < 0 ? 'balance-negative' : ''}">${formatMoney(account.balance, account.currency)}</div>
       </article>`).join('')}</div>`
-      : '<section class="panel empty-state"><strong>Счетов пока нет</strong>Добавьте первый счёт, чтобы видеть здесь баланс.<br/><br/><button class="button button-primary" data-action="new-account" type="button">Добавить счёт</button></section>'}`;
+      : '<section class="panel empty-state"><strong>Счетов пока нет</strong>Добавьте первый счёт, чтобы видеть здесь баланс.</section>'}`;
 }
 
 function canManageCategory(category) {
@@ -505,14 +504,12 @@ function renderAuth() {
   return `<div class="auth-page"><main class="auth-shell">
     <section class="auth-art">
       <div class="auth-brand"><span class="brand-mark">$</span><span>cash</span></div>
-      <div class="auth-copy"><span class="eyebrow">Финансы под контролем</span><h1>Ваши деньги.<br/>Ваши правила.</h1><p>Все счета, доходы и расходы — в одном спокойном и понятном пространстве.</p></div>
-      <div class="auth-art-foot">Продуманный подход к личным финансам.</div>
+      <div class="auth-copy"><span class="eyebrow">УЧЁТ ЛИЧНЫХ ФИНАНСОВ</span><h1>Счета, доходы и расходы</h1><p>Создавайте счета и категории, записывайте операции и следите за балансом.</p></div>
     </section>
     <section class="auth-panel"><div class="auth-card">
-      <div class="brand-mark" style="margin-bottom:22px">$</div>
       <h2 id="auth-title">С возвращением</h2><p id="auth-subtitle">Войдите, чтобы продолжить управлять финансами.</p>
       <form id="auth-form" class="form-grid">
-        <div class="form-field" id="name-field" hidden><label for="auth-name">Ваше имя</label><input id="auth-name" name="name" autocomplete="name" minlength="2" placeholder="Например, Анна"/></div>
+        <div class="form-field" id="name-field" hidden><label for="auth-name">Ваше имя</label><input id="auth-name" name="name" autocomplete="name" minlength="1" placeholder="Например, Анна"/></div>
         <div class="form-field"><label for="auth-email">Электронная почта</label><input id="auth-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"/></div>
         <div class="form-field"><label for="auth-password">Пароль</label><input id="auth-password" name="password" type="password" autocomplete="current-password" required placeholder="Введите пароль"/></div>
         <div class="form-error" id="auth-error"></div>
@@ -688,9 +685,17 @@ function openAccountModal(account = null) {
     title: account ? 'Изменить счёт' : 'Новый счёт',
     subtitle: account ? 'Измените название, валюту или текущий баланс.' : 'Добавьте счёт для учёта средств.',
     fields: `<div class="form-grid">
-      ${field('Название счёта', 'name', account?.name || '', 'text', { required: true, min: 2, maxLength: 60, placeholder: 'Например, Основная карта' })}
-      ${field('Валюта', 'currency', account?.currency || 'KZT', 'text', { required: true, maxLength: 5, placeholder: 'KZT' })}
-      ${field(account ? 'Текущий баланс' : 'Начальный баланс', 'balance', account?.balance ?? '0', 'number', { required: true, min: 0, step: 1 })}
+      ${field('Название счёта', 'name', account?.name || '', 'text', { required: true, min: 1, maxLength: 60, placeholder: 'Например, Основная карта' })}
+      ${field('Валюта', 'currency', account?.currency || 'KZT', 'text', {
+    required: true,
+    items: [
+      { value: 'USD', label: 'USD $' },
+      { value: 'EUR', label: 'EUR €' },
+      { value: 'KZT', label: 'KZT ₸' },
+      { value: 'RUB', label: 'RUB ₽' },
+    ],
+  })}
+      ${field(account ? 'Текущий баланс' : 'Начальный баланс', 'balance', account?.balance ?? '0', 'number', { required: true, step: 1 })}
       ${account ? '<p class="field-hint">Изменение баланса не добавит операцию в историю.</p>' : ''}
     </div>`,
     submitLabel: account ? 'Сохранить' : 'Создать счёт',
@@ -715,7 +720,7 @@ function openCategoryModal(category = null) {
     title: category ? 'Изменить категорию' : 'Новая категория',
     subtitle: category ? 'Обновите название категории.' : 'Создайте категорию для операций.',
     fields: `<div class="form-grid">
-      ${field('Название', 'title', category?.title || '', 'text', { required: true, min: 2, maxLength: 60, placeholder: 'Например, Путешествия' })}
+      ${field('Название', 'title', category?.title || '', 'text', { required: true, min: 1, maxLength: 60, placeholder: 'Например, Путешествия' })}
       ${category
         ? `<div class="form-field"><label>Тип</label><input value="${category.type === 'INCOME' ? 'Доход' : 'Расход'}" disabled/></div>`
         : field('Тип', 'type', 'EXPENSE', 'text', { required: true, items: [{ value: 'EXPENSE', label: 'Расход' }, { value: 'INCOME', label: 'Доход' }] })}
@@ -763,8 +768,8 @@ function setAuthMode(mode) {
   nameField.hidden = !registering;
   document.querySelector('#auth-name').required = registering;
   password.autocomplete = registering ? 'new-password' : 'current-password';
-  password.placeholder = registering ? 'Не менее 6 символов' : 'Введите пароль';
-  password.minLength = registering ? 6 : 0;
+  password.placeholder = registering ? 'Не менее 8 символов' : 'Введите пароль';
+  password.minLength = registering ? 8 : 0;
   submit.textContent = registering ? 'Создать аккаунт' : 'Войти в аккаунт';
   switchCopy.textContent = registering ? 'Уже есть аккаунт?' : 'Впервые здесь?';
   switchButton.textContent = registering ? 'Войти' : 'Создать аккаунт';
@@ -804,8 +809,6 @@ app.addEventListener('click', async (event) => {
     openAccountModal();
   } else if (action === 'new-category') {
     openCategoryModal();
-  } else if (action === 'close-modal' && (event.target === actionButton || actionButton.classList.contains('modal-close'))) {
-    modalRoot.innerHTML = '';
   } else if (action === 'edit-transaction') {
     const transaction = state.transactions.find((item) => item.id === Number(id));
     if (transaction) openTransactionModal(transaction);
@@ -824,6 +827,12 @@ app.addEventListener('click', async (event) => {
   } else if (action === 'delete-category') {
     const item = state.categories.find((category) => category.id === Number(id));
     deleteRecord('category', id, item?.title || 'категорию');
+  }
+});
+
+modalRoot.addEventListener('click', (event) => {
+  if (event.target.classList.contains('modal-backdrop') || event.target.closest('button[data-action="close-modal"]')) {
+    modalRoot.innerHTML = '';
   }
 });
 
@@ -846,7 +855,12 @@ tutorialRoot.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (tutorialBackdrop.hidden) return;
+  if (tutorialBackdrop.hidden) {
+    if (event.key === 'Escape' && modalRoot.querySelector('.modal-backdrop')) {
+      modalRoot.innerHTML = '';
+    }
+    return;
+  }
   if (event.key === 'Escape') {
     closeTutorial();
   } else if (event.key === 'ArrowRight' && state.tutorialIndex < tutorialSteps.length - 1) {
