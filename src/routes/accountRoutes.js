@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   listAccounts,
+  listAccountHistory,
   getOneAccount,
   createOneAccount,
   updateOneAccount,
@@ -13,6 +14,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/', listAccounts);
+router.get('/history', listAccountHistory);
 router.get('/:id', getOneAccount);
 router.post('/', createOneAccount);
 router.patch('/:id', updateOneAccount);

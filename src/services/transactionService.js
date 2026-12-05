@@ -24,16 +24,7 @@ function parsePositiveId(rawId) {
 }
 
 export async function getAllTransactions(currentUser, query = {}) {
-  const where = {};
-
-  if (currentUser.role !== 'ADMIN') {
-    where.userId = currentUser.id;
-  } else if (query.userId !== undefined) {
-    const uid = Number(query.userId);
-    if (Number.isInteger(uid) && uid > 0) {
-      where.userId = uid;
-    }
-  }
+  const where = { userId: currentUser.id };
 
   if (query.type && ALLOWED_TYPES.includes(String(query.type).toUpperCase())) {
     where.type = String(query.type).toUpperCase();
@@ -61,16 +52,12 @@ export async function getAllTransactions(currentUser, query = {}) {
 }
 
 export async function getTransactionsSummary(currentUser) {
-  const where = currentUser.role === 'ADMIN' ? {} : { userId: currentUser.id };
+  const where = { userId: currentUser.id };
 
-  const [incomeAgg, expenseAgg, accounts] = await Promise.all([
-    prisma.transaction.aggregate({
-      where: { ...where, type: 'INCOME' },
-      _sum: { amount: true },
-      _count: true,
-    }),
-    prisma.transaction.aggregate({
-      where: { ...where, type: 'EXPENSE' },
+  const [transactionsByAccount, accounts] = await Promise.all([
+    prisma.transaction.groupBy({
+      by: ['accountId', 'type'],
+      where,
       _sum: { amount: true },
       _count: true,
     }),
@@ -80,15 +67,33 @@ export async function getTransactionsSummary(currentUser) {
     }),
   ]);
 
-  const totalIncome = incomeAgg._sum.amount || 0;
-  const totalExpense = expenseAgg._sum.amount || 0;
+  const currencies = new Map(accounts.map((account) => [account.id, account.currency]));
+  const byCurrency = {};
+  for (const currency of currencies.values()) {
+    byCurrency[currency] = {
+      totalIncome: 0,
+      incomeCount: 0,
+      totalExpense: 0,
+      expenseCount: 0,
+      netFlow: 0,
+    };
+  }
+  for (const group of transactionsByAccount) {
+    const currency = currencies.get(group.accountId);
+    if (!currency) continue;
+    const summary = byCurrency[currency];
+    if (group.type === 'INCOME') {
+      summary.totalIncome += group._sum.amount || 0;
+      summary.incomeCount += group._count;
+    } else {
+      summary.totalExpense += group._sum.amount || 0;
+      summary.expenseCount += group._count;
+    }
+    summary.netFlow = summary.totalIncome - summary.totalExpense;
+  }
 
   return {
-    totalIncome,
-    incomeCount: incomeAgg._count,
-    totalExpense,
-    expenseCount: expenseAgg._count,
-    netFlow: totalIncome - totalExpense,
+    byCurrency,
     accounts,
   };
 }
@@ -105,7 +110,7 @@ export async function getTransactionById(rawId, currentUser) {
     throw ApiError.notFound('Финансовая операция не найдена');
   }
 
-  if (currentUser.role !== 'ADMIN' && tx.userId !== currentUser.id) {
+  if (tx.userId !== currentUser.id) {
     throw ApiError.forbidden('Нет доступа к чужой финансовой операции');
   }
 
@@ -162,6 +167,7 @@ export async function createTransaction(payload, currentUser) {
   const type = category.type;
 
   const balanceDelta = type === 'INCOME' ? amount : -amount;
+  const descriptionText = description || category.title;
 
   const [createdTx] = await prisma.$transaction([
     prisma.transaction.create({
@@ -180,6 +186,18 @@ export async function createTransaction(payload, currentUser) {
       where: { id: accountId },
       data: { balance: { increment: balanceDelta } },
     }),
+    prisma.accountActivity.create({
+      data: {
+        userId: currentUser.id,
+        accountId: account.id,
+        accountName: account.name,
+        currency: account.currency,
+        action: 'TRANSACTION_CREATED',
+        description: `${type === 'INCOME' ? 'Доход' : 'Расход'} записан: ${descriptionText}`,
+        balanceDelta,
+        balanceAfter: account.balance + balanceDelta,
+      },
+    }),
   ]);
 
   return createdTx;
@@ -197,13 +215,27 @@ export async function updateTransaction(rawId, payload, currentUser) {
     throw ApiError.notFound('Финансовая операция не найдена');
   }
 
-  if (currentUser.role !== 'ADMIN' && existing.userId !== currentUser.id) {
+  if (existing.userId !== currentUser.id) {
     throw ApiError.forbidden('Вы не можете изменять чужую операцию');
   }
 
   const nextAmount = payload.amount !== undefined ? Number(payload.amount) : existing.amount;
   if (!Number.isInteger(nextAmount) || nextAmount <= 0) {
     throw ApiError.badRequest('Сумма операции должна быть положительным целым числом');
+  }
+
+  const nextCategoryId = payload.categoryId !== undefined ? Number(payload.categoryId) : existing.categoryId;
+  if (!Number.isInteger(nextCategoryId) || nextCategoryId <= 0) {
+    throw ApiError.badRequest('Укажите корректную категорию');
+  }
+  const nextCategory = nextCategoryId === existing.categoryId
+    ? null
+    : await prisma.category.findUnique({ where: { id: nextCategoryId } });
+  if (nextCategoryId !== existing.categoryId && !nextCategory) {
+    throw ApiError.notFound('Категория не найдена');
+  }
+  if (nextCategory && !nextCategory.isSystem && nextCategory.userId !== existing.userId) {
+    throw ApiError.forbidden('Нельзя использовать личную категорию другого пользователя');
   }
 
   const nextDescription =
@@ -223,7 +255,8 @@ export async function updateTransaction(rawId, payload, currentUser) {
   }
 
   const oldEffect = existing.type === 'INCOME' ? existing.amount : -existing.amount;
-  const newEffect = existing.type === 'INCOME' ? nextAmount : -nextAmount;
+  const nextType = nextCategory?.type || existing.type;
+  const newEffect = nextType === 'INCOME' ? nextAmount : -nextAmount;
   const netDelta = newEffect - oldEffect;
 
   const [updatedTx] = await prisma.$transaction([
@@ -233,6 +266,7 @@ export async function updateTransaction(rawId, payload, currentUser) {
         amount: nextAmount,
         description: nextDescription,
         transactionDate: nextDate,
+        ...(nextCategory ? { categoryId: nextCategory.id, type: nextType } : {}),
       },
       include: TRANSACTION_INCLUDE,
     }),
@@ -240,6 +274,18 @@ export async function updateTransaction(rawId, payload, currentUser) {
       where: { id: existing.accountId },
       data: { balance: { increment: netDelta } },
     }),
+    ...(netDelta === 0 ? [] : [prisma.accountActivity.create({
+      data: {
+        userId: existing.userId,
+        accountId: existing.accountId,
+        accountName: existing.account.name,
+        currency: existing.account.currency,
+        action: 'TRANSACTION_UPDATED',
+        description: `Баланс изменён после редактирования операции: ${nextDescription || nextCategory?.title || 'операция'}`,
+        balanceDelta: netDelta,
+        balanceAfter: existing.account.balance + netDelta,
+      },
+    })]),
   ]);
 
   return updatedTx;
@@ -257,7 +303,7 @@ export async function deleteTransaction(rawId, currentUser) {
     throw ApiError.notFound('Финансовая операция не найдена');
   }
 
-  if (currentUser.role !== 'ADMIN' && existing.userId !== currentUser.id) {
+  if (existing.userId !== currentUser.id) {
     throw ApiError.forbidden('Вы не можете удалить чужую операцию');
   }
 
@@ -268,6 +314,18 @@ export async function deleteTransaction(rawId, currentUser) {
     prisma.account.update({
       where: { id: existing.accountId },
       data: { balance: { increment: revertDelta } },
+    }),
+    prisma.accountActivity.create({
+      data: {
+        userId: existing.userId,
+        accountId: existing.accountId,
+        accountName: existing.account.name,
+        currency: existing.account.currency,
+        action: 'TRANSACTION_DELETED',
+        description: `Баланс изменён после удаления операции: ${existing.description || 'операция'}`,
+        balanceDelta: revertDelta,
+        balanceAfter: existing.account.balance + revertDelta,
+      },
     }),
   ]);
 }

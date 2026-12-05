@@ -18,28 +18,30 @@ enum OperationType {
 }
 
 model User {
-  id           Int           @id @default(autoincrement())
-  email        String        @unique
-  name         String
-  passwordHash String        @map("password_hash")
-  role         Role          @default(USER)
-  createdAt    DateTime      @default(now()) @map("created_at")
-  accounts     Account[]
-  categories   Category[]
-  transactions Transaction[]
+  id                Int               @id @default(autoincrement())
+  email             String            @unique
+  name              String
+  passwordHash      String            @map("password_hash")
+  role              Role              @default(USER)
+  createdAt         DateTime          @default(now()) @map("created_at")
+  accounts          Account[]
+  categories        Category[]
+  transactions      Transaction[]
+  accountActivities AccountActivity[]
 
   @@map("users")
 }
 
 model Account {
-  id           Int           @id @default(autoincrement())
-  userId       Int           @map("user_id")
+  id           Int               @id @default(autoincrement())
+  userId       Int               @map("user_id")
   name         String
-  currency     String        @default("KZT")
-  balance      Int           @default(0)
-  createdAt    DateTime      @default(now()) @map("created_at")
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currency     String            @default("KZT")
+  balance      Int               @default(0)
+  createdAt    DateTime          @default(now()) @map("created_at")
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions Transaction[]
+  activities   AccountActivity[]
 
   @@map("accounts")
 }
@@ -72,4 +74,23 @@ model Transaction {
   category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   @@map("transactions")
+}
+
+model AccountActivity {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  accountId    Int?     @map("account_id")
+  accountName  String   @map("account_name")
+  currency     String
+  action       String
+  description  String
+  balanceDelta Int?     @map("balance_delta")
+  balanceAfter Int?     @map("balance_after")
+  createdAt    DateTime @default(now()) @map("created_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([accountId, createdAt])
+  @@map("account_activities")
 }

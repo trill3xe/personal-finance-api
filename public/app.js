@@ -12,6 +12,7 @@ const icons = {
   transactions: '<path d="M4 7h15"/><path d="m15 3 4 4-4 4"/><path d="M20 17H5"/><path d="m9 13-4 4 4 4"/>',
   accounts: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/>',
   categories: '<path d="M20.5 13.5 13 21l-10-10V3h8l9.5 9.5a.7.7 0 0 1 0 1Z"/><circle cx="7.5" cy="7.5" r="1"/>',
+  clients: '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
   arrowUp: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
   arrowDown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
@@ -30,7 +31,28 @@ const state = {
   accounts: [],
   categories: [],
   transactions: [],
+  accountActivities: [],
   summary: null,
+  chartCurrency: '',
+  adminCategories: [],
+  adminCategorySearch: '',
+  adminCategoryType: 'all',
+  adminCategoryPage: 1,
+  adminCategoryPageCount: 0,
+  adminCategoryTotal: 0,
+  adminCategoryLoading: false,
+  adminCategorySearchTimer: null,
+  clients: [],
+  clientSearch: '',
+  clientPage: 1,
+  clientPageCount: 0,
+  clientTotal: 0,
+  clientListLoading: false,
+  clientSearchTimer: null,
+  expandedClientId: null,
+  clientDetails: {},
+  clientDetailsError: {},
+  clientDetailsLoadingId: null,
   loading: false,
   error: '',
   transactionTypeFilter: 'all',
@@ -61,7 +83,10 @@ function escapeHtml(value = '') {
   })[char]);
 }
 
-function formatMoney(value, currency = 'KZT') {
+function formatMoney(value, currency = null) {
+  if (!currency) {
+    return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Number(value) || 0);
+  }
   return new Intl.NumberFormat('ru-RU', {
     style: 'currency',
     currency,
@@ -132,16 +157,35 @@ async function loadData() {
   state.error = '';
   render();
   try {
-    const [accounts, categories, transactions, summary] = await Promise.all([
+    if (state.user?.role === 'ADMIN') {
+      state.accounts = [];
+      state.categories = await api('/api/categories/my');
+      state.transactions = [];
+      state.accountActivities = [];
+      state.summary = { byCurrency: {} };
+      state.chartCurrency = '';
+      if (state.route === 'categories') await loadAdminCategories();
+      if (state.route === 'clients') await loadAdminClients();
+      return;
+    }
+
+    const [accounts, categories, transactions, summary, accountActivities] = await Promise.all([
       api('/api/accounts'),
       api('/api/categories/my'),
       api('/api/transactions'),
       api('/api/transactions/summary'),
+      api('/api/accounts/history?limit=100'),
     ]);
     state.accounts = accounts;
+    const currencies = [...new Set(accounts.map((account) => account.currency))];
+    if (!currencies.includes(state.chartCurrency)) state.chartCurrency = currencies[0] || '';
     state.categories = categories;
     state.transactions = transactions;
     state.summary = summary;
+    state.accountActivities = accountActivities;
+    if (state.user?.role === 'ADMIN' && state.route === 'categories') {
+      await loadAdminCategories();
+    }
   } catch (error) {
     state.error = error.message || 'Не удалось загрузить данные.';
   } finally {
@@ -150,9 +194,48 @@ async function loadData() {
   }
 }
 
+async function loadAdminCategories() {
+  const params = new URLSearchParams({
+    page: String(state.adminCategoryPage),
+    pageSize: '25',
+    search: state.adminCategorySearch,
+    type: state.adminCategoryType === 'all' ? '' : state.adminCategoryType,
+  });
+  const result = await api(`/api/categories/admin?${params}`);
+  state.adminCategories = result.items;
+  state.adminCategoryTotal = result.total;
+  state.adminCategoryPageCount = result.pageCount;
+}
+
+async function loadAdminClients() {
+  const params = new URLSearchParams({
+    page: String(state.clientPage),
+    pageSize: '20',
+    search: state.clientSearch,
+  });
+  const result = await api(`/api/admin/clients?${params}`);
+  state.clients = result.items;
+  state.clientTotal = result.total;
+  state.clientPageCount = result.pageCount;
+}
+
+async function refreshAdminClients() {
+  state.clientListLoading = true;
+  render();
+  try {
+    await loadAdminClients();
+  } catch (error) {
+    showToast(error.message || 'Не удалось загрузить список клиентов.', 'error');
+  } finally {
+    state.clientListLoading = false;
+    render();
+  }
+}
+
 function pageTitle() {
   return {
     overview: 'Обзор',
+    clients: 'Клиенты',
     transactions: 'Операции',
     accounts: 'Мои счета',
     categories: 'Категории',
@@ -171,10 +254,9 @@ function renderShell(content) {
       <div class="sidebar-brand"><span class="brand-mark">$</span><span>cash</span></div>
       <div class="nav-caption">МЕНЮ</div>
       <nav class="nav-list" aria-label="Основная навигация">
-        ${navButton('overview', 'Обзор', 'overview')}
-        ${navButton('transactions', 'Операции', 'transactions')}
-        ${navButton('accounts', 'Мои счета', 'accounts')}
-        ${navButton('categories', 'Категории', 'categories')}
+        ${state.user?.role === 'ADMIN'
+          ? `${navButton('overview', 'Обзор', 'overview')}${navButton('clients', 'Клиенты', 'clients')}${navButton('categories', 'Категории', 'categories')}`
+          : `${navButton('overview', 'Обзор', 'overview')}${navButton('transactions', 'Операции', 'transactions')}${navButton('accounts', 'Мои счета', 'accounts')}${navButton('categories', 'Категории', 'categories')}`}
       </nav>
       <div class="sidebar-spacer"></div>
       <div class="sidebar-user">
@@ -206,7 +288,7 @@ function renderShell(content) {
 
 function renderFooter() {
   return `<footer class="site-footer">
-    <span class="footer-brand">cash <span class="footer-copyright">© ${new Date().getFullYear()} · Все права защищены</span></span>
+    <span class="footer-brand">cash <span class="footer-copyright">${new Date().getFullYear()} · Все права защищены</span></span>
     <div class="footer-links">
       <a href="mailto:example@gmail.com">example@gmail.com</a>
       <button type="button" data-action="show-tutorial">Как пользоваться?</button>
@@ -231,30 +313,40 @@ function getBalancesByCurrency() {
 function renderStats() {
   const balances = getBalancesByCurrency();
   const entries = Object.entries(balances);
-  const primary = entries[0] || ['KZT', 0];
-  const balanceMeta = entries.length > 1
-    ? entries.map(([currency, value]) => `${formatMoney(value, currency)}`).join(' · ')
-    : `${state.accounts.length} ${pluralize(state.accounts.length, ['счёт', 'счёта', 'счетов'])}`;
   const summary = state.summary || {};
+  const byCurrency = summary.byCurrency || {};
+  const currencies = entries.map(([currency]) => currency);
+  const balanceMeta = `${state.accounts.length} ${pluralize(state.accounts.length, ['счёт', 'счёта', 'счетов'])}${entries.length > 1 ? ' · валюты показаны отдельно' : ''}`;
+  const incomeCount = Object.values(byCurrency).reduce((count, item) => count + item.incomeCount, 0);
+  const expenseCount = Object.values(byCurrency).reduce((count, item) => count + item.expenseCount, 0);
+  const renderBalanceValues = entries.length
+    ? entries.map(([currency, value]) => `<span class="${value < 0 ? 'balance-negative' : ''}">${formatMoney(value, currency)}</span>`).join('')
+    : '<span>0</span>';
+  const renderCurrencyValues = (key) => currencies.length
+    ? currencies.map((currency) => {
+      const value = byCurrency[currency]?.[key] || 0;
+      return `<span class="${key === 'netFlow' && value < 0 ? 'balance-negative' : ''}">${formatMoney(value, currency)}</span>`;
+    }).join('')
+    : '<span>0</span>';
   return `<div class="stats-grid">
     <article class="stat-card primary">
-      <div class="stat-top"><span>Общий баланс · ${escapeHtml(primary[0])}</span><span class="stat-icon">${icon('wallet')}</span></div>
-      <div class="stat-value ${primary[1] < 0 ? 'balance-negative' : ''}">${formatMoney(primary[1], primary[0])}</div>
+      <div class="stat-top"><span>Общий баланс</span><span class="stat-icon">${icon('wallet')}</span></div>
+      <div class="stat-value stat-currency-values">${renderBalanceValues}</div>
       <div class="stat-meta">${escapeHtml(balanceMeta)}</div>
     </article>
     <article class="stat-card">
       <div class="stat-top"><span>Доходы за всё время</span><span class="stat-icon">${icon('arrowUp')}</span></div>
-      <div class="stat-value">${formatMoney(summary.totalIncome || 0)}</div>
-      <div class="stat-meta">${summary.incomeCount || 0} ${pluralize(summary.incomeCount || 0, ['поступление', 'поступления', 'поступлений'])}</div>
+      <div class="stat-value stat-currency-values">${renderCurrencyValues('totalIncome')}</div>
+      <div class="stat-meta">${incomeCount} ${pluralize(incomeCount, ['поступление', 'поступления', 'поступлений'])}</div>
     </article>
     <article class="stat-card">
       <div class="stat-top"><span>Расходы за всё время</span><span class="stat-icon">${icon('arrowDown')}</span></div>
-      <div class="stat-value">${formatMoney(summary.totalExpense || 0)}</div>
-      <div class="stat-meta">${summary.expenseCount || 0} ${pluralize(summary.expenseCount || 0, ['списание', 'списания', 'списаний'])}</div>
+      <div class="stat-value stat-currency-values">${renderCurrencyValues('totalExpense')}</div>
+      <div class="stat-meta">${expenseCount} ${pluralize(expenseCount, ['списание', 'списания', 'списаний'])}</div>
     </article>
     <article class="stat-card">
-      <div class="stat-top"><span>Чистый поток</span><span class="stat-icon">${icon('spark')}</span></div>
-      <div class="stat-value">${formatMoney(summary.netFlow || 0)}</div>
+      <div class="stat-top"><span>Чистый доход</span><span class="stat-icon">${icon('spark')}</span></div>
+      <div class="stat-value stat-currency-values">${renderCurrencyValues('netFlow')}</div>
       <div class="stat-meta">Доходы минус расходы</div>
     </article>
   </div>`;
@@ -296,36 +388,60 @@ function renderChart() {
   }
   const monthMap = new Map(months.map((month) => [month.key, month]));
   for (const transaction of state.transactions) {
+    if (transaction.account?.currency !== state.chartCurrency) continue;
     const date = new Date(transaction.transactionDate);
     const month = monthMap.get(`${date.getFullYear()}-${date.getMonth()}`);
     if (month) month[transaction.type === 'INCOME' ? 'income' : 'expense'] += Number(transaction.amount || 0);
   }
 
-  const width = 620;
-  const height = 220;
-  const padX = 28;
-  const padY = 18;
+  const width = 700;
+  const height = 250;
+  const padX = 76;
+  const padY = 20;
+  const bottomPadding = 32;
   const values = months.flatMap((month) => [month.income, month.expense]);
-  const maxValue = Math.max(...values, 1) * 1.15;
-  const income = chartPoints(months.map((month) => month.income), maxValue, width, height, padX, padY);
-  const expense = chartPoints(months.map((month) => month.expense), maxValue, width, height, padX, padY);
-  const baseY = height - padY;
+  const rawMax = Math.max(...values, 0);
+  const roughStep = (rawMax || 1) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const normalizedStep = roughStep / magnitude;
+  const step = (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude;
+  const maxValue = step * 4;
+  const plotHeight = height - padY - bottomPadding;
+  const chartHeight = height - bottomPadding + padY;
+  const income = chartPoints(months.map((month) => month.income), maxValue, width, chartHeight, padX, padY);
+  const expense = chartPoints(months.map((month) => month.expense), maxValue, width, chartHeight, padX, padY);
+  const baseY = height - bottomPadding;
   const fillPath = `${pathFor(income)} L ${income[income.length - 1][0]} ${baseY} L ${income[0][0]} ${baseY} Z`;
-  const grid = [0, 1, 2, 3].map((line) => {
-    const y = padY + line * ((height - padY * 2) / 3);
-    return `<line class="chart-gridline" x1="${padX}" y1="${y}" x2="${width - padX}" y2="${y}"/>`;
+  const grid = [0, 1, 2, 3, 4].map((line) => {
+    const y = padY + line * plotHeight / 4;
+    const value = maxValue - step * line;
+    const label = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+    return `<line class="chart-gridline" x1="${padX}" y1="${y}" x2="${width - 18}" y2="${y}"/><text class="chart-axis-label" x="${padX - 10}" y="${y + 4}" text-anchor="end">${escapeHtml(label)}</text>`;
   }).join('');
-  const labels = months.map((month, index) => `<text class="chart-label" x="${income[index][0]}" y="${height - 1}" text-anchor="middle">${escapeHtml(month.label)}</text>`).join('');
+  const labels = months.map((month, index) => `<text class="chart-label" x="${income[index][0]}" y="${height - 8}" text-anchor="middle">${escapeHtml(month.label)}</text>`).join('');
   const points = income.map(([x, y]) => `<circle class="chart-point" cx="${x}" cy="${y}" r="3.5"/>`).join('');
 
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Доходы и расходы за последние шесть месяцев">
-    <defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#4c9569" stop-opacity=".18"/><stop offset="100%" stop-color="#4c9569" stop-opacity="0"/></linearGradient></defs>
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Доходы и расходы в валюте ${escapeHtml(state.chartCurrency || 'без счёта')} за последние шесть месяцев">
+    <defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#9274d8" stop-opacity=".18"/><stop offset="100%" stop-color="#9274d8" stop-opacity="0"/></linearGradient></defs>
     ${grid}<path class="chart-fill" d="${fillPath}"/><path class="chart-income" d="${pathFor(income)}"/><path class="chart-expense" d="${pathFor(expense)}"/>${points}${labels}
   </svg>`;
 }
 
+function renderChartCurrencySelect() {
+  const currencies = [...new Set(state.accounts.map((account) => account.currency))];
+  if (!currencies.length) return '';
+  if (currencies.length === 1) return `<span class="chart-currency-label">${escapeHtml(currencies[0])}</span>`;
+  return `<select class="field-control chart-currency-select" data-chart-currency aria-label="Валюта графика">
+    ${currencies.map((currency) => `<option value="${escapeHtml(currency)}" ${currency === state.chartCurrency ? 'selected' : ''}>${escapeHtml(currency)}</option>`).join('')}
+  </select>`;
+}
+
 function categoryName(id) {
   return state.categories.find((category) => category.id === id)?.title || 'Без категории';
+}
+
+function transactionCategoryName(transaction) {
+  return transaction.category?.title || categoryName(transaction.categoryId);
 }
 
 function accountName(id) {
@@ -338,11 +454,12 @@ function renderActivityRows(transactions, limit = 5) {
   }
   return transactions.slice(0, limit).map((transaction) => {
     const income = transaction.type === 'INCOME';
-    const title = transaction.description || categoryName(transaction.categoryId);
+    const category = transactionCategoryName(transaction);
+    const title = transaction.description || category;
     return `<div class="activity-row">
       <span class="activity-icon ${income ? '' : 'expense'}">${icon(income ? 'arrowDown' : 'arrowUp')}</span>
       <div class="activity-copy"><div class="activity-name">${escapeHtml(title)}</div>
-        <div class="activity-meta">${escapeHtml(categoryName(transaction.categoryId))} · ${escapeHtml(accountName(transaction.accountId))} · ${formatDate(transaction.transactionDate, { day: 'numeric', month: 'short' })}</div>
+        <div class="activity-meta">${escapeHtml(category)} · ${escapeHtml(accountName(transaction.accountId))} · ${formatDate(transaction.transactionDate, { day: 'numeric', month: 'short' })}</div>
       </div>
       <div class="activity-amount ${income ? 'amount-income' : 'amount-expense'}">${income ? '+' : '−'}${formatMoney(transaction.amount, transaction.account?.currency || 'KZT')}</div>
     </div>`;
@@ -380,15 +497,50 @@ function renderTransactionTable(transactions, options = {}) {
   </table></div>`;
 }
 
+function exportTransactionsCsv() {
+  const rows = [
+    ['Дата', 'Тип', 'Категория', 'Счёт', 'Валюта', 'Сумма', 'Описание'],
+    ...filterTransactions().map((transaction) => [
+      formatDate(transaction.transactionDate, { year: 'numeric', month: '2-digit', day: '2-digit' }),
+      transaction.type === 'INCOME' ? 'Доход' : 'Расход',
+      transaction.category?.title || categoryName(transaction.categoryId),
+      transaction.account?.name || accountName(transaction.accountId),
+      transaction.account?.currency || '',
+      transaction.amount,
+      transaction.description || '',
+    ]),
+  ];
+  const csv = `\uFEFF${rows.map((row) => row.map((value) => {
+    const text = String(value ?? '');
+    const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return `"${safeText.replace(/"/g, '""')}"`;
+  }).join(',')).join('\r\n')}`;
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `cash-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 function renderOverview() {
   const firstName = String(state.user?.name || 'друг').trim().split(/\s+/)[0];
+  if (state.user?.role === 'ADMIN') {
+    return `${pageHeading(`Добрый день, ${escapeHtml(firstName)} 👋`, 'Обзор административного раздела.', null, null)}
+      ${renderStats()}
+      <section class="panel admin-overview-panel">
+        <h2 class="panel-title">Работа с клиентами</h2>
+        <p class="panel-subtitle">Данные клиентов доступны только в отдельном разделе и открываются по запросу.</p>
+        <button class="button button-primary" type="button" data-route="clients">Открыть список клиентов</button>
+      </section>`;
+  }
   const recent = [...state.transactions].sort((a, b) => new Date(b.transactionDate) - new Date(a.transactionDate));
   return `${pageHeading(`Добрый день, ${escapeHtml(firstName)} 👋`, 'Вот что происходит с вашими финансами.', 'Новая операция', 'new-transaction')}
     ${renderStats()}
     <div class="dashboard-grid">
       <section class="panel">
         <div class="panel-header"><div><h2 class="panel-title">Движение средств</h2><p class="panel-subtitle">Доходы и расходы за последние 6 месяцев</p></div>
-          <div class="chart-legend"><span class="legend-item"><i class="legend-dot"></i>Доходы</span><span class="legend-item"><i class="legend-dot orange"></i>Расходы</span></div>
+          <div class="chart-controls">${renderChartCurrencySelect()}<div class="chart-legend"><span class="legend-item"><i class="legend-dot"></i>Доходы</span><span class="legend-item"><i class="legend-dot orange"></i>Расходы</span></div></div>
         </div>
         <div class="chart-area">${renderChart()}</div>
       </section>
@@ -418,7 +570,7 @@ function renderCompactAccounts() {
     </tr>`).join('')}</tbody></table></div>`;
 }
 
-function renderTransactions() {
+function filterTransactions() {
   let transactions = [...state.transactions].sort((a, b) => new Date(b.transactionDate) - new Date(a.transactionDate));
   if (state.transactionTypeFilter !== 'all') {
     transactions = transactions.filter((transaction) => transaction.type === state.transactionTypeFilter);
@@ -434,9 +586,33 @@ function renderTransactions() {
     ].some((value) => String(value || '').toLocaleLowerCase('ru-RU').includes(search)));
   }
 
-  return `${pageHeading('Все операции', 'История ваших доходов и расходов.', 'Новая операция', 'new-transaction')}
+  return transactions;
+}
+
+function renderAccountHistory() {
+  if (!state.accountActivities.length) {
+    return '<div class="empty-state">Изменений счетов пока нет.</div>';
+  }
+  const isAdmin = state.user?.role === 'ADMIN';
+  return `<div class="table-wrap"><table class="data-table account-history-table">
+    <thead><tr><th>Дата</th><th>Счёт</th><th>Изменение</th><th>Баланс после</th>${isAdmin ? '<th>Владелец</th>' : ''}</tr></thead>
+    <tbody>${state.accountActivities.map((activity) => `<tr>
+      <td>${formatDate(activity.createdAt, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+      <td><div class="table-primary">${escapeHtml(activity.accountName)}</div><div class="table-secondary">${activity.action === 'ACCOUNT_CREATED' ? 'Счёт создан' : activity.action === 'ACCOUNT_DELETED' ? 'Счёт удалён' : 'Изменение счёта'}</div></td>
+      <td><div class="table-primary">${escapeHtml(activity.description)}</div></td>
+      <td>${activity.balanceDelta === null ? '—' : `${activity.balanceDelta > 0 ? '+' : ''}${formatMoney(activity.balanceDelta, activity.currency)}`}<div class="table-secondary">${activity.balanceAfter === null ? '—' : `Итог: ${formatMoney(activity.balanceAfter, activity.currency)}`}</div></td>
+      ${isAdmin ? `<td>${escapeHtml(activity.user?.email || '')}</td>` : ''}
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function renderTransactions() {
+  const transactions = filterTransactions();
+  return `${pageHeading('Все операции', 'История доходов и расходов.', 'Новая операция', 'new-transaction')}
     <section class="panel table-panel">
-      <div class="panel-header"><div><h2 class="panel-title">История операций</h2><p class="panel-subtitle">${transactions.length} ${pluralize(transactions.length, ['операция', 'операции', 'операций'])}</p></div></div>
+      <div class="panel-header"><div><h2 class="panel-title">История операций</h2><p class="panel-subtitle">${transactions.length} ${pluralize(transactions.length, ['операция', 'операции', 'операций'])}</p></div>
+        <button class="button button-secondary button-small" type="button" data-action="export-transactions">Экспорт CSV</button>
+      </div>
       <div class="filters">
         <input class="field-control search-control" type="search" placeholder="Поиск по описанию, счету…" value="${escapeHtml(state.transactionSearch)}" data-filter="search" aria-label="Поиск операций"/>
         <select class="field-control" data-filter="type" aria-label="Фильтр по типу">
@@ -446,6 +622,10 @@ function renderTransactions() {
         </select>
       </div>
       ${renderTransactionTable(transactions)}
+    </section>
+    <section class="panel table-panel account-history-panel">
+      <div class="panel-header"><div><h2 class="panel-title">История изменений счетов</h2><p class="panel-subtitle">Создание счетов и изменения их баланса</p></div></div>
+      ${renderAccountHistory()}
     </section>`;
 }
 
@@ -467,10 +647,13 @@ function renderAccounts() {
 }
 
 function canManageCategory(category) {
-  return state.user?.role === 'ADMIN' || (!category.isSystem && category.userId === state.user?.id);
+  return category.isSystem
+    ? state.user?.role === 'ADMIN'
+    : category.userId === state.user?.id;
 }
 
 function renderCategories() {
+  if (state.user?.role === 'ADMIN') return renderAdminCategories();
   const income = state.categories.filter((category) => category.type === 'INCOME');
   const expense = state.categories.filter((category) => category.type === 'EXPENSE');
   const categoryCards = (categories) => categories.length
@@ -488,11 +671,113 @@ function renderCategories() {
     <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Расходы</h2><p class="panel-subtitle">Направления трат</p></div></div>${categoryCards(expense)}</section>`;
 }
 
+function renderAdminCategories() {
+  const rows = state.adminCategories.map((category) => `<tr>
+    <td><div class="table-primary">${escapeHtml(category.title)}</div><div class="table-secondary">${category.isSystem ? 'Системная' : 'Пользовательская'}</div></td>
+    <td>${category.type === 'INCOME' ? 'Доход' : 'Расход'}</td>
+    <td>${escapeHtml(category.user?.email || '—')}</td>
+    <td>${canManageCategory(category) ? `<div class="table-actions">
+      <button class="icon-button" type="button" data-action="edit-category" data-id="${category.id}" aria-label="Изменить категорию">${icon('edit')}</button>
+      <button class="icon-button" type="button" data-action="delete-category" data-id="${category.id}" aria-label="Удалить категорию">${icon('trash')}</button>
+    </div>` : '<span class="read-only-label">Только просмотр</span>'}</td>
+  </tr>`).join('');
+  const pageCount = state.adminCategoryPageCount;
+  return `${pageHeading('Категории', 'Поиск по названию категории и почте владельца.', 'Добавить категорию', 'new-category')}
+    <section class="panel table-panel">
+      <div class="admin-category-filters">
+        <input class="field-control search-control" type="search" value="${escapeHtml(state.adminCategorySearch)}" placeholder="Название или email владельца" data-admin-category-search aria-label="Поиск категорий"/>
+        <select class="field-control" data-admin-category-type aria-label="Тип категории">
+          <option value="all" ${state.adminCategoryType === 'all' ? 'selected' : ''}>Все типы</option>
+          <option value="INCOME" ${state.adminCategoryType === 'INCOME' ? 'selected' : ''}>Доходы</option>
+          <option value="EXPENSE" ${state.adminCategoryType === 'EXPENSE' ? 'selected' : ''}>Расходы</option>
+        </select>
+      </div>
+      <div class="panel-subtitle admin-category-count">${state.adminCategoryTotal} ${pluralize(state.adminCategoryTotal, ['категория', 'категории', 'категорий'])}</div>
+      ${state.adminCategoryLoading ? '<div class="loading">Загружаем категории…</div>' : `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Название</th><th>Тип</th><th>Владелец</th><th></th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="4"><div class="empty-state">Категории не найдены.</div></td></tr>'}</tbody>
+      </table></div>`}
+      ${pageCount > 1 ? `<div class="pagination"><button class="button button-secondary button-small" type="button" data-admin-category-page="${state.adminCategoryPage - 1}" ${state.adminCategoryPage <= 1 ? 'disabled' : ''}>Назад</button><span>Страница ${state.adminCategoryPage} из ${pageCount}</span><button class="button button-secondary button-small" type="button" data-admin-category-page="${state.adminCategoryPage + 1}" ${state.adminCategoryPage >= pageCount ? 'disabled' : ''}>Далее</button></div>` : ''}
+    </section>`;
+}
+
+function renderClientDetails(client) {
+  const balances = client.accounts.reduce((totals, account) => {
+    totals[account.currency] = (totals[account.currency] || 0) + account.balance;
+    return totals;
+  }, {});
+  const balanceSummary = Object.entries(balances).length
+    ? Object.entries(balances).map(([currency, value]) => formatMoney(value, currency)).join(' · ')
+    : 'Счетов нет';
+  const history = client.accountActivities.length
+    ? `<div class="client-history-list">${client.accountActivities.map((activity) => `<div class="client-history-row">
+        <span>${formatDate(activity.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+        <div><strong>${escapeHtml(activity.accountName)}</strong><small>${escapeHtml(activity.description)}</small></div>
+        <span>${activity.balanceDelta === null ? '—' : `${activity.balanceDelta > 0 ? '+' : ''}${formatMoney(activity.balanceDelta, activity.currency)}`}</span>
+      </div>`).join('')}</div>`
+    : '<div class="empty-state">Истории изменений пока нет.</div>';
+
+  return `<div class="client-details" id="client-details-${client.user.id}">
+    <div class="client-overview-metrics">
+        <div><span>Баланс</span><strong>${escapeHtml(balanceSummary)}</strong></div>
+        <div><span>Счетов</span><strong>${client.accounts.length}</strong></div>
+        <div><span>Операций</span><strong>${client.transactionCount}</strong></div>
+    </div>
+    <div class="client-detail-sections">
+        <details class="client-detail-section"><summary>Счета (${client.accounts.length})</summary>
+          ${client.accounts.length ? `<div class="client-account-list">${client.accounts.map((account) => `<div class="client-account-row">
+            <div><strong>${escapeHtml(account.name)}</strong><small>${escapeHtml(account.currency)}</small></div>
+            <strong class="${account.balance < 0 ? 'balance-negative' : ''}">${formatMoney(account.balance, account.currency)}</strong>
+          </div>`).join('')}</div>` : '<div class="empty-state">У клиента пока нет счетов.</div>'}
+        </details>
+        <details class="client-detail-section"><summary>Категории (${client.categories.length})</summary>
+          ${client.categories.length ? `<div class="client-category-list">${client.categories.map((category) => `<span class="client-category-chip">${escapeHtml(category.title)} · ${category.type === 'INCOME' ? 'доход' : 'расход'}${category.isSystem ? ' · системная' : ''}</span>`).join('')}</div>` : '<div class="empty-state">Категорий пока нет.</div>'}
+        </details>
+        <details class="client-detail-section"><summary>Последние операции (${client.transactions.length} из ${client.transactionCount})</summary>
+          ${renderTransactionTable(client.transactions, { actions: false })}
+        </details>
+        <details class="client-detail-section"><summary>История баланса (${client.accountActivities.length} последних)</summary>${history}</details>
+    </div>
+  </div>`;
+}
+
+function renderAdminClients() {
+  const clientRows = state.clients.map((client) => {
+    const isExpanded = state.expandedClientId === client.id;
+    const details = state.clientDetails[client.id];
+    return `<article class="client-card">
+      <button class="client-toggle" type="button" data-client-toggle="${client.id}" aria-expanded="${isExpanded}" aria-controls="client-details-${client.id}">
+        <span class="client-avatar">${escapeHtml(getInitials(client))}</span>
+        <span class="client-identity"><strong>${escapeHtml(client.name)}</strong><small>${escapeHtml(client.email)}</small></span>
+        <span class="client-counts">${client._count.accounts} ${pluralize(client._count.accounts, ['счёт', 'счёта', 'счетов'])} · ${client._count.transactions} ${pluralize(client._count.transactions, ['операция', 'операции', 'операций'])} · ${client._count.categories} ${pluralize(client._count.categories, ['личная категория', 'личные категории', 'личных категорий'])}</span>
+        <span class="client-created">${formatDate(client.createdAt)}</span>
+        <span class="client-chevron" aria-hidden="true">${isExpanded ? '−' : '+'}</span>
+      </button>
+      ${isExpanded ? (details
+        ? renderClientDetails(details)
+        : `<div class="client-details" id="client-details-${client.id}">${state.clientDetailsLoadingId === client.id
+          ? '<div class="loading">Загружаем данные клиента…</div>'
+          : `<p>${escapeHtml(state.clientDetailsError[client.id] || 'Подробности не загружены.')}</p><button class="button button-secondary button-small" type="button" data-action="retry-client-details" data-id="${client.id}">Повторить</button>`}</div>`) : ''}
+    </article>`;
+  }).join('');
+
+  return `${pageHeading('Клиенты', 'Найдите клиента и раскройте карточку, чтобы посмотреть данные.')}
+    <section class="panel client-browser">
+      <div class="panel-header"><div><h2 class="panel-title">Клиентская база</h2><p class="panel-subtitle">${state.clientTotal} ${pluralize(state.clientTotal, ['клиент', 'клиента', 'клиентов'])}</p></div></div>
+      <div class="client-toolbar"><input class="field-control search-control" type="search" value="${escapeHtml(state.clientSearch)}" placeholder="Поиск по имени или email" data-client-search aria-label="Поиск клиентов"/></div>
+      ${state.clientListLoading ? '<div class="loading">Загружаем клиентов…</div>' : clientRows
+        ? `<div class="client-list">${clientRows}</div>`
+        : '<div class="empty-state">Клиенты не найдены.</div>'}
+      ${state.clientPageCount > 1 ? `<div class="pagination"><button class="button button-secondary button-small" type="button" data-client-page="${state.clientPage - 1}" ${state.clientPage <= 1 ? 'disabled' : ''}>Назад</button><span>Страница ${state.clientPage} из ${state.clientPageCount}</span><button class="button button-secondary button-small" type="button" data-client-page="${state.clientPage + 1}" ${state.clientPage >= state.clientPageCount ? 'disabled' : ''}>Далее</button></div>` : ''}
+    </section>`;
+}
+
 function renderAuthenticated() {
   if (state.loading) return renderShell('<div class="loading">Загружаем ваш финансовый обзор…</div>');
   let page;
   switch (state.route) {
     case 'transactions': page = renderTransactions(); break;
+    case 'clients': page = renderAdminClients(); break;
     case 'accounts': page = renderAccounts(); break;
     case 'categories': page = renderCategories(); break;
     default: page = renderOverview();
@@ -620,7 +905,10 @@ function field(label, name, value = '', type = 'text', options = {}) {
 function transactionFields(transaction) {
   const kind = transaction?.type || 'EXPENSE';
   const eligibleCategories = state.categories.filter((category) => category.type === kind);
-  const defaultCategory = eligibleCategories[0]?.id || '';
+  const defaultCategory = transaction?.categoryId || eligibleCategories[0]?.id || '';
+  const selectableCategories = transaction
+    ? [...state.categories.filter((category) => category.id !== transaction.categoryId), ...(transaction.category ? [transaction.category] : [])]
+    : eligibleCategories;
   const defaultAccount = state.accounts[0]?.id || '';
   const date = transaction?.transactionDate
     ? new Date(transaction.transactionDate).toISOString().slice(0, 10)
@@ -635,7 +923,7 @@ function transactionFields(transaction) {
   }) : ''}
       ${!isEdit ? field('Счёт', 'accountId', defaultAccount, 'text', { required: true, items: state.accounts.map((account) => ({ value: account.id, label: `${account.name} · ${account.currency}` })) }) : `<div class="form-field"><label>Счёт</label><input value="${escapeHtml(transaction.account?.name || accountName(transaction.accountId))}" disabled/></div>`}
     </div>
-    ${!isEdit ? `<div class="form-field" id="category-field">${field('Категория', 'categoryId', defaultCategory, 'text', { required: true, items: eligibleCategories.map((category) => ({ value: category.id, label: category.title })) }).replace('<div class="form-field">', '').replace(/<\/div>$/, '')}</div>` : ''}
+    <div class="form-field" id="category-field">${field('Категория', 'categoryId', defaultCategory, 'text', { required: true, items: selectableCategories.map((category) => ({ value: category.id, label: `${category.title} · ${category.type === 'INCOME' ? 'доход' : 'расход'}` })) }).replace('<div class="form-field">', '').replace(/<\/div>$/, '')}</div>
     <div class="form-row">${field('Сумма', 'amount', transaction?.amount ?? '', 'number', { required: true, min: 1, step: 1, placeholder: 'Например, 12500' })}
       ${!isEdit ? field('Дата', 'transactionDate', date, 'date', { required: true }) : field('Дата', 'transactionDate', date, 'date', { required: true })}
     </div>
@@ -668,6 +956,7 @@ function openTransactionModal(transaction = null) {
         transactionDate: new Date(`${form.transactionDate}T12:00:00`).toISOString(),
       };
       if (transaction) {
+        payload.categoryId = Number(form.categoryId);
         await api(`/api/transactions/${transaction.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
         showToast('Операция обновлена.');
       } else {
@@ -782,6 +1071,72 @@ app.addEventListener('click', async (event) => {
   if (routeButton) {
     state.route = routeButton.dataset.route;
     render();
+    if (state.route === 'categories' && state.user?.role === 'ADMIN') {
+      state.adminCategoryLoading = true;
+      render();
+      try {
+        await loadAdminCategories();
+      } catch (error) {
+        showToast(error.message || 'Не удалось загрузить категории.', 'error');
+      } finally {
+        state.adminCategoryLoading = false;
+        render();
+      }
+    }
+    if (state.route === 'clients' && state.user?.role === 'ADMIN') {
+      await refreshAdminClients();
+    }
+    return;
+  }
+
+  const clientPageButton = event.target.closest('[data-client-page]');
+  if (clientPageButton) {
+    state.clientPage = Number(clientPageButton.dataset.clientPage);
+    state.expandedClientId = null;
+    state.clientDetails = {};
+    await refreshAdminClients();
+    return;
+  }
+
+  const clientToggle = event.target.closest('[data-client-toggle]');
+  if (clientToggle) {
+    const clientId = Number(clientToggle.dataset.clientToggle);
+    if (state.expandedClientId === clientId) {
+      state.expandedClientId = null;
+      render();
+      return;
+    }
+    state.expandedClientId = clientId;
+    render();
+    if (state.clientDetails[clientId]) return;
+
+    state.clientDetailsLoadingId = clientId;
+    render();
+    try {
+      state.clientDetails[clientId] = await api(`/api/admin/clients/${clientId}`);
+    } catch (error) {
+      state.clientDetailsError[clientId] = error.message || 'Не удалось загрузить данные клиента.';
+      showToast(error.message || 'Не удалось загрузить данные клиента.', 'error');
+    } finally {
+      state.clientDetailsLoadingId = null;
+      render();
+    }
+    return;
+  }
+
+  const categoryPageButton = event.target.closest('[data-admin-category-page]');
+  if (categoryPageButton) {
+    state.adminCategoryPage = Number(categoryPageButton.dataset.adminCategoryPage);
+    state.adminCategoryLoading = true;
+    render();
+    try {
+      await loadAdminCategories();
+    } catch (error) {
+      showToast(error.message || 'Не удалось загрузить категории.', 'error');
+    } finally {
+      state.adminCategoryLoading = false;
+      render();
+    }
     return;
   }
 
@@ -796,13 +1151,35 @@ app.addEventListener('click', async (event) => {
     state.accounts = [];
     state.categories = [];
     state.transactions = [];
+    state.accountActivities = [];
     state.summary = null;
+    state.clients = [];
+    state.clientDetails = {};
+    state.clientDetailsError = {};
+    state.expandedClientId = null;
     state.route = 'overview';
     render();
   } else if (action === 'refresh') {
     loadData();
   } else if (action === 'show-tutorial') {
     openTutorial();
+  } else if (action === 'export-transactions') {
+    exportTransactionsCsv();
+  } else if (action === 'retry-client-details') {
+    const clientId = Number(id);
+    state.clientDetailsError[clientId] = '';
+    state.expandedClientId = clientId;
+    state.clientDetailsLoadingId = clientId;
+    render();
+    try {
+      state.clientDetails[clientId] = await api(`/api/admin/clients/${clientId}`);
+    } catch (error) {
+      state.clientDetailsError[clientId] = error.message || 'Не удалось загрузить данные клиента.';
+      showToast(state.clientDetailsError[clientId], 'error');
+    } finally {
+      state.clientDetailsLoadingId = null;
+      render();
+    }
   } else if (action === 'new-transaction') {
     openTransactionModal();
   } else if (action === 'new-account') {
@@ -816,7 +1193,8 @@ app.addEventListener('click', async (event) => {
     const account = state.accounts.find((item) => item.id === Number(id));
     if (account) openAccountModal(account);
   } else if (action === 'edit-category') {
-    const category = state.categories.find((item) => item.id === Number(id));
+    const category = state.categories.find((item) => item.id === Number(id))
+      || state.adminCategories.find((item) => item.id === Number(id));
     if (category) openCategoryModal(category);
   } else if (action === 'delete-transaction') {
     const item = state.transactions.find((transaction) => transaction.id === Number(id));
@@ -825,7 +1203,8 @@ app.addEventListener('click', async (event) => {
     const item = state.accounts.find((account) => account.id === Number(id));
     deleteRecord('account', id, item?.name || 'счёт');
   } else if (action === 'delete-category') {
-    const item = state.categories.find((category) => category.id === Number(id));
+    const item = state.categories.find((category) => category.id === Number(id))
+      || state.adminCategories.find((category) => category.id === Number(id));
     deleteRecord('category', id, item?.title || 'категорию');
   }
 });
@@ -911,6 +1290,15 @@ app.addEventListener('change', (event) => {
     state.transactionTypeFilter = event.target.value;
     render();
   }
+  if (event.target.matches('[data-chart-currency]')) {
+    state.chartCurrency = event.target.value;
+    render();
+  }
+  if (event.target.matches('[data-admin-category-type]')) {
+    state.adminCategoryType = event.target.value;
+    state.adminCategoryPage = 1;
+    loadAdminCategories().then(render).catch((error) => showToast(error.message || 'Не удалось загрузить категории.', 'error'));
+  }
 });
 
 modalRoot.addEventListener('change', (event) => {
@@ -930,6 +1318,29 @@ app.addEventListener('input', (event) => {
     const nextInput = app.querySelector('[data-filter="search"]');
     nextInput?.focus();
     nextInput?.setSelectionRange(selectionStart, selectionStart);
+  }
+  if (event.target.matches('[data-admin-category-search]')) {
+    state.adminCategorySearch = event.target.value;
+    state.adminCategoryPage = 1;
+    window.clearTimeout(state.adminCategorySearchTimer);
+    state.adminCategorySearchTimer = window.setTimeout(() => {
+      state.adminCategoryLoading = true;
+      render();
+      loadAdminCategories()
+        .catch((error) => showToast(error.message || 'Не удалось загрузить категории.', 'error'))
+        .finally(() => {
+          state.adminCategoryLoading = false;
+          render();
+        });
+    }, 250);
+  }
+  if (event.target.matches('[data-client-search]')) {
+    state.clientSearch = event.target.value;
+    state.clientPage = 1;
+    state.expandedClientId = null;
+    state.clientDetails = {};
+    window.clearTimeout(state.clientSearchTimer);
+    state.clientSearchTimer = window.setTimeout(() => refreshAdminClients(), 250);
   }
 });
 

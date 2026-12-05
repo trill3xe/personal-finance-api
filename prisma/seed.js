@@ -81,6 +81,14 @@ async function main() {
         data: { id: 3, userId: user2.id, name: 'Зарплатная карта', currency: 'KZT', balance: 180000 },
     });
 
+    await prisma.accountActivity.createMany({
+        data: [
+            { userId: user1.id, accountId: acc1Card.id, accountName: acc1Card.name, currency: acc1Card.currency, action: 'ACCOUNT_CREATED', description: 'Счёт создан', balanceAfter: acc1Card.balance },
+            { userId: user1.id, accountId: acc1Cash.id, accountName: acc1Cash.name, currency: acc1Cash.currency, action: 'ACCOUNT_CREATED', description: 'Счёт создан', balanceAfter: acc1Cash.balance },
+            { userId: user2.id, accountId: acc2Card.id, accountName: acc2Card.name, currency: acc2Card.currency, action: 'ACCOUNT_CREATED', description: 'Счёт создан', balanceAfter: acc2Card.balance },
+        ],
+    });
+
     await prisma.transaction.createMany({
         data: [
             {

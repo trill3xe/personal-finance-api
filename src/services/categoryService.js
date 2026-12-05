@@ -20,7 +20,7 @@ export async function getCategories(currentUser = null, typeFilter = null) {
 
   if (!currentUser) {
     where.isSystem = true;
-  } else if (currentUser.role !== 'ADMIN') {
+  } else {
     where.OR = [{ isSystem: true }, { userId: currentUser.id }];
   }
 
@@ -28,6 +28,34 @@ export async function getCategories(currentUser = null, typeFilter = null) {
     where,
     orderBy: [{ isSystem: 'desc' }, { id: 'asc' }],
   });
+}
+
+export async function searchAdminCategories(query = {}) {
+  const page = Math.max(Number.parseInt(query.page, 10) || 1, 1);
+  const pageSize = Math.min(Math.max(Number.parseInt(query.pageSize, 10) || 25, 1), 100);
+  const search = typeof query.search === 'string' ? query.search.trim().slice(0, 120) : '';
+  const type = String(query.type || '').toUpperCase();
+  const where = {};
+
+  if (ALLOWED_TYPES.includes(type)) where.type = type;
+  if (search) {
+    where.OR = [
+      { title: { contains: search, mode: 'insensitive' } },
+      { user: { is: { email: { contains: search, mode: 'insensitive' } } } },
+    ];
+  }
+
+  const [items, total] = await Promise.all([
+    prisma.category.findMany({
+      where,
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: [{ isSystem: 'desc' }, { title: 'asc' }, { id: 'asc' }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.category.count({ where }),
+  ]);
+  return { items, total, page, pageSize, pageCount: Math.ceil(total / pageSize) };
 }
 
 export async function getCategoryById(rawId, currentUser = null) {
@@ -42,7 +70,7 @@ export async function getCategoryById(rawId, currentUser = null) {
     if (!currentUser) {
       throw ApiError.unauthorized('Требуется авторизация для просмотра личной категории');
     }
-    if (currentUser.role !== 'ADMIN' && category.userId !== currentUser.id) {
+    if (category.userId !== currentUser.id) {
       throw ApiError.forbidden('Нет доступа к чужой категории');
     }
   }
@@ -87,7 +115,7 @@ export async function updateCategory(rawId, payload, currentUser) {
   if (existing.isSystem && currentUser.role !== 'ADMIN') {
     throw ApiError.forbidden('Системную категорию может изменять только администратор');
   }
-  if (!existing.isSystem && currentUser.role !== 'ADMIN' && existing.userId !== currentUser.id) {
+  if (!existing.isSystem && existing.userId !== currentUser.id) {
     throw ApiError.forbidden('Вы не можете изменять чужую категорию');
   }
 
@@ -113,7 +141,7 @@ export async function deleteCategory(rawId, currentUser) {
   if (existing.isSystem && currentUser.role !== 'ADMIN') {
     throw ApiError.forbidden('Системную категорию может удалять только администратор');
   }
-  if (!existing.isSystem && currentUser.role !== 'ADMIN' && existing.userId !== currentUser.id) {
+  if (!existing.isSystem && existing.userId !== currentUser.id) {
     throw ApiError.forbidden('Вы не можете удалить чужую категорию');
   }
 

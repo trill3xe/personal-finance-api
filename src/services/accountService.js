@@ -10,9 +10,8 @@ function parsePositiveId(rawId) {
 }
 
 export async function getAllAccounts(currentUser) {
-  const where = currentUser.role === 'ADMIN' ? {} : { userId: currentUser.id };
   return prisma.account.findMany({
-    where,
+    where: { userId: currentUser.id },
     include: {
       user: { select: { id: true, name: true, email: true } },
     },
@@ -40,7 +39,7 @@ export async function getAccountById(rawId, currentUser) {
     throw ApiError.notFound('Счёт не найден');
   }
 
-  if (currentUser.role !== 'ADMIN' && account.userId !== currentUser.id) {
+  if (account.userId !== currentUser.id) {
     throw ApiError.forbidden('Нет доступа к чужому счёту');
   }
 
@@ -68,13 +67,27 @@ export async function createAccount(payload, currentUser) {
     throw ApiError.badRequest('Ошибка валидации данных счёта', errors);
   }
 
-  return prisma.account.create({
-    data: {
-      userId: currentUser.id,
-      name,
-      currency,
-      balance,
-    },
+  return prisma.$transaction(async (tx) => {
+    const account = await tx.account.create({
+      data: {
+        userId: currentUser.id,
+        name,
+        currency,
+        balance,
+      },
+    });
+    await tx.accountActivity.create({
+      data: {
+        userId: currentUser.id,
+        accountId: account.id,
+        accountName: account.name,
+        currency: account.currency,
+        action: 'ACCOUNT_CREATED',
+        description: 'Счёт создан',
+        balanceAfter: account.balance,
+      },
+    });
+    return account;
   });
 }
 
@@ -85,7 +98,7 @@ export async function updateAccount(rawId, payload, currentUser) {
   if (!existing) {
     throw ApiError.notFound('Счёт не найден');
   }
-  if (currentUser.role !== 'ADMIN' && existing.userId !== currentUser.id) {
+  if (existing.userId !== currentUser.id) {
     throw ApiError.forbidden('Вы не можете изменять чужой счёт');
   }
 
@@ -122,7 +135,30 @@ export async function updateAccount(rawId, payload, currentUser) {
     throw ApiError.badRequest('Ошибка валидации обновления счёта', errors);
   }
 
-  return prisma.account.update({ where: { id }, data });
+  if (Object.keys(data).length === 0) return existing;
+
+  return prisma.$transaction(async (tx) => {
+    const account = await tx.account.update({ where: { id }, data });
+    const changedFields = Object.keys(data).map((field) => ({
+      name: { name: 'название счёта', currency: 'валюта', balance: 'баланс' }[field],
+      value: field === 'balance' ? `${existing.balance} → ${account.balance}` : `${existing[field]} → ${account[field]}`,
+    }));
+    await tx.accountActivity.create({
+      data: {
+        userId: existing.userId,
+        accountId: account.id,
+        accountName: account.name,
+        currency: account.currency,
+        action: 'ACCOUNT_UPDATED',
+        description: `Изменено: ${changedFields.map(({ name, value }) => `${name} (${value})`).join(', ')}`,
+        balanceDelta: data.balance !== undefined && account.currency === existing.currency
+          ? account.balance - existing.balance
+          : null,
+        balanceAfter: account.balance,
+      },
+    });
+    return account;
+  });
 }
 
 export async function deleteAccount(rawId, currentUser) {
@@ -132,9 +168,33 @@ export async function deleteAccount(rawId, currentUser) {
   if (!existing) {
     throw ApiError.notFound('Счёт не найден');
   }
-  if (currentUser.role !== 'ADMIN' && existing.userId !== currentUser.id) {
+  if (existing.userId !== currentUser.id) {
     throw ApiError.forbidden('Вы не можете удалить чужой счёт');
   }
 
-  await prisma.account.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.accountActivity.create({
+      data: {
+        userId: existing.userId,
+        accountName: existing.name,
+        currency: existing.currency,
+        action: 'ACCOUNT_DELETED',
+        description: `Счёт удалён с балансом ${existing.balance}`,
+        balanceAfter: existing.balance,
+      },
+    });
+    await tx.account.delete({ where: { id } });
+  });
+}
+
+export async function getAccountHistory(currentUser, query = {}) {
+  const limit = Math.min(Math.max(Number(query.limit) || 100, 1), 200);
+  return prisma.accountActivity.findMany({
+    where: { userId: currentUser.id },
+    include: {
+      user: { select: { id: true, name: true, email: true } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  });
 }

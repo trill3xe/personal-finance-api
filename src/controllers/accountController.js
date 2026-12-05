@@ -1,5 +1,6 @@
 import {
   getAllAccounts,
+  getAccountHistory,
   getAccountById,
   createAccount,
   updateAccount,
@@ -9,6 +10,15 @@ import {
 export async function listAccounts(req, res, next) {
   try {
     const data = await getAllAccounts(req.user);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listAccountHistory(req, res, next) {
+  try {
+    const data = await getAccountHistory(req.user, req.query);
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);

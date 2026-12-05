@@ -40,11 +40,26 @@ erDiagram
         datetime created_at
     }
 
+    ACCOUNT_ACTIVITY {
+        int id PK
+        int user_id FK
+        int account_id FK "nullable"
+        string account_name
+        string currency
+        string action
+        string description
+        int balance_delta "nullable"
+        int balance_after "nullable"
+        datetime created_at
+    }
+
     USER ||--o{ ACCOUNT : owns
     USER ||--o{ CATEGORY : creates
     USER ||--o{ TRANSACTION : creates
     ACCOUNT ||--o{ TRANSACTION : contains
     CATEGORY ||--o{ TRANSACTION : categorizes
+    USER ||--o{ ACCOUNT_ACTIVITY : has
+    ACCOUNT ||--o{ ACCOUNT_ACTIVITY : tracks
 ```
 
 ## Связи
@@ -54,3 +69,5 @@ erDiagram
 - `Transaction.userId -> User.id` с каскадным удалением.
 - `Transaction.accountId -> Account.id` с каскадным удалением.
 - `Transaction.categoryId -> Category.id` с запретом удаления категории, которая используется в операциях.
+- `AccountActivity.accountId -> Account.id` с `SET NULL`, чтобы история сохранялась после удаления счёта.
+- `AccountActivity.userId -> User.id` с каскадным удалением.

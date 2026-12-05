@@ -1,5 +1,6 @@
 import {
   getCategories,
+  searchAdminCategories,
   getCategoryById,
   createCategory,
   updateCategory,
@@ -18,6 +19,15 @@ export async function listPublicCategories(req, res, next) {
 export async function listMyCategories(req, res, next) {
   try {
     const data = await getCategories(req.user, req.query.type);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listAdminCategories(req, res, next) {
+  try {
+    const data = await searchAdminCategories(req.query);
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
