@@ -116,6 +116,8 @@ npx prisma generate
 npm start
 ```
 
+`npx prisma db seed` удаляет текущие записи пользователей, счетов, категорий и операций, затем загружает тестовые данные. Пароль тестового администратора генерируется при каждом запуске и выводится в консоль.
+
 Для разработки:
 
 ```bash
@@ -146,7 +148,7 @@ http://localhost:3000/
 
 | Роль | Email | Пароль | User ID |
 |---|---|---|---|
-| Администратор | `admin@finance.com` | `FinanceAdmin123!` | 1 |
+| Администратор | `admin@finance.com` | Сгенерированный при запуске seed пароль из вывода команды | 1 |
 | Пользователь | `brittany@gmail.com` | `RegularUser123!` | 2 |
 | Пользователь | `michael@gmail.com` | `!321resU!` | 3 |
 
@@ -200,6 +202,8 @@ Authorization: Bearer <JWT>
 |---|---|---|---|
 | POST | `/api/auth/register` | Guest | Регистрация |
 | POST | `/api/auth/login` | Guest | Вход и получение JWT |
+| GET | `/api/auth/profile` | User/Admin | Получить свой профиль |
+| PATCH | `/api/auth/profile` | User/Admin | Изменить имя, email или пароль |
 
 Регистрация:
 
@@ -223,6 +227,8 @@ Authorization: Bearer <JWT>
 ```
 
 Успешный ответ: `200`.
+
+Для смены пароля передайте `currentPassword` и `newPassword` (минимум 8 символов). При изменении email или пароля API выдаёт обновлённый JWT.
 
 ### Accounts
 

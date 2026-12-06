@@ -90,6 +90,7 @@ export async function getClientDetails(rawId) {
         action: true,
         description: true,
         balanceDelta: true,
+        balanceAfter: true,
         createdAt: true,
       },
     }),

@@ -9,6 +9,7 @@ const USER_KEY = 'moneo.user';
 
 const icons = {
   overview: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>',
   transactions: '<path d="M4 7h15"/><path d="m15 3 4 4-4 4"/><path d="M20 17H5"/><path d="m9 13-4 4 4 4"/>',
   accounts: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/>',
   categories: '<path d="M20.5 13.5 13 21l-10-10V3h8l9.5 9.5a.7.7 0 0 1 0 1Z"/><circle cx="7.5" cy="7.5" r="1"/>',
@@ -34,14 +35,6 @@ const state = {
   accountActivities: [],
   summary: null,
   chartCurrency: '',
-  adminCategories: [],
-  adminCategorySearch: '',
-  adminCategoryType: 'all',
-  adminCategoryPage: 1,
-  adminCategoryPageCount: 0,
-  adminCategoryTotal: 0,
-  adminCategoryLoading: false,
-  adminCategorySearchTimer: null,
   clients: [],
   clientSearch: '',
   clientPage: 1,
@@ -159,12 +152,11 @@ async function loadData() {
   try {
     if (state.user?.role === 'ADMIN') {
       state.accounts = [];
-      state.categories = await api('/api/categories/my');
+      state.categories = [];
       state.transactions = [];
       state.accountActivities = [];
       state.summary = { byCurrency: {} };
       state.chartCurrency = '';
-      if (state.route === 'categories') await loadAdminCategories();
       if (state.route === 'clients') await loadAdminClients();
       return;
     }
@@ -183,28 +175,12 @@ async function loadData() {
     state.transactions = transactions;
     state.summary = summary;
     state.accountActivities = accountActivities;
-    if (state.user?.role === 'ADMIN' && state.route === 'categories') {
-      await loadAdminCategories();
-    }
   } catch (error) {
     state.error = error.message || 'Не удалось загрузить данные.';
   } finally {
     state.loading = false;
     render();
   }
-}
-
-async function loadAdminCategories() {
-  const params = new URLSearchParams({
-    page: String(state.adminCategoryPage),
-    pageSize: '25',
-    search: state.adminCategorySearch,
-    type: state.adminCategoryType === 'all' ? '' : state.adminCategoryType,
-  });
-  const result = await api(`/api/categories/admin?${params}`);
-  state.adminCategories = result.items;
-  state.adminCategoryTotal = result.total;
-  state.adminCategoryPageCount = result.pageCount;
 }
 
 async function loadAdminClients() {
@@ -248,6 +224,12 @@ function navButton(route, label, iconName) {
   </button>`;
 }
 
+function navLink(href, label, iconName) {
+  return `<a class="nav-item" href="${href}">
+    <span class="nav-icon">${icon(iconName)}</span><span>${label}</span>
+  </a>`;
+}
+
 function renderShell(content) {
   return `<div class="app-shell">
     <aside class="sidebar">
@@ -255,8 +237,8 @@ function renderShell(content) {
       <div class="nav-caption">МЕНЮ</div>
       <nav class="nav-list" aria-label="Основная навигация">
         ${state.user?.role === 'ADMIN'
-          ? `${navButton('overview', 'Обзор', 'overview')}${navButton('clients', 'Клиенты', 'clients')}${navButton('categories', 'Категории', 'categories')}`
-          : `${navButton('overview', 'Обзор', 'overview')}${navButton('transactions', 'Операции', 'transactions')}${navButton('accounts', 'Мои счета', 'accounts')}${navButton('categories', 'Категории', 'categories')}`}
+          ? `${navButton('overview', 'Обзор', 'overview')}${navButton('clients', 'Клиенты', 'clients')}${navLink('/profile.html', 'Профиль', 'profile')}`
+          : `${navButton('overview', 'Обзор', 'overview')}${navButton('transactions', 'Операции', 'transactions')}${navButton('accounts', 'Мои счета', 'accounts')}${navButton('categories', 'Категории', 'categories')}${navLink('/profile.html', 'Профиль', 'profile')}`}
       </nav>
       <div class="sidebar-spacer"></div>
       <div class="sidebar-user">
@@ -526,8 +508,7 @@ function exportTransactionsCsv() {
 function renderOverview() {
   const firstName = String(state.user?.name || 'друг').trim().split(/\s+/)[0];
   if (state.user?.role === 'ADMIN') {
-    return `${pageHeading(`Добрый день, ${escapeHtml(firstName)} 👋`, 'Обзор административного раздела.', null, null)}
-      ${renderStats()}
+    return `${pageHeading(`Добрый день, ${escapeHtml(firstName)}`, 'Обзор административного раздела.', null, null)}
       <section class="panel admin-overview-panel">
         <h2 class="panel-title">Работа с клиентами</h2>
         <p class="panel-subtitle">Данные клиентов доступны только в отдельном разделе и открываются по запросу.</p>
@@ -535,7 +516,7 @@ function renderOverview() {
       </section>`;
   }
   const recent = [...state.transactions].sort((a, b) => new Date(b.transactionDate) - new Date(a.transactionDate));
-  return `${pageHeading(`Добрый день, ${escapeHtml(firstName)} 👋`, 'Вот что происходит с вашими финансами.', 'Новая операция', 'new-transaction')}
+  return `${pageHeading(`Добрый день, ${escapeHtml(firstName)}`, 'Вот что происходит с вашими финансами.', 'Новая операция', 'new-transaction')}
     ${renderStats()}
     <div class="dashboard-grid">
       <section class="panel">
@@ -653,7 +634,6 @@ function canManageCategory(category) {
 }
 
 function renderCategories() {
-  if (state.user?.role === 'ADMIN') return renderAdminCategories();
   const income = state.categories.filter((category) => category.type === 'INCOME');
   const expense = state.categories.filter((category) => category.type === 'EXPENSE');
   const categoryCards = (categories) => categories.length
@@ -671,36 +651,6 @@ function renderCategories() {
     <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Расходы</h2><p class="panel-subtitle">Направления трат</p></div></div>${categoryCards(expense)}</section>`;
 }
 
-function renderAdminCategories() {
-  const rows = state.adminCategories.map((category) => `<tr>
-    <td><div class="table-primary">${escapeHtml(category.title)}</div><div class="table-secondary">${category.isSystem ? 'Системная' : 'Пользовательская'}</div></td>
-    <td>${category.type === 'INCOME' ? 'Доход' : 'Расход'}</td>
-    <td>${escapeHtml(category.user?.email || '—')}</td>
-    <td>${canManageCategory(category) ? `<div class="table-actions">
-      <button class="icon-button" type="button" data-action="edit-category" data-id="${category.id}" aria-label="Изменить категорию">${icon('edit')}</button>
-      <button class="icon-button" type="button" data-action="delete-category" data-id="${category.id}" aria-label="Удалить категорию">${icon('trash')}</button>
-    </div>` : '<span class="read-only-label">Только просмотр</span>'}</td>
-  </tr>`).join('');
-  const pageCount = state.adminCategoryPageCount;
-  return `${pageHeading('Категории', 'Поиск по названию категории и почте владельца.', 'Добавить категорию', 'new-category')}
-    <section class="panel table-panel">
-      <div class="admin-category-filters">
-        <input class="field-control search-control" type="search" value="${escapeHtml(state.adminCategorySearch)}" placeholder="Название или email владельца" data-admin-category-search aria-label="Поиск категорий"/>
-        <select class="field-control" data-admin-category-type aria-label="Тип категории">
-          <option value="all" ${state.adminCategoryType === 'all' ? 'selected' : ''}>Все типы</option>
-          <option value="INCOME" ${state.adminCategoryType === 'INCOME' ? 'selected' : ''}>Доходы</option>
-          <option value="EXPENSE" ${state.adminCategoryType === 'EXPENSE' ? 'selected' : ''}>Расходы</option>
-        </select>
-      </div>
-      <div class="panel-subtitle admin-category-count">${state.adminCategoryTotal} ${pluralize(state.adminCategoryTotal, ['категория', 'категории', 'категорий'])}</div>
-      ${state.adminCategoryLoading ? '<div class="loading">Загружаем категории…</div>' : `<div class="table-wrap"><table class="data-table">
-        <thead><tr><th>Название</th><th>Тип</th><th>Владелец</th><th></th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="4"><div class="empty-state">Категории не найдены.</div></td></tr>'}</tbody>
-      </table></div>`}
-      ${pageCount > 1 ? `<div class="pagination"><button class="button button-secondary button-small" type="button" data-admin-category-page="${state.adminCategoryPage - 1}" ${state.adminCategoryPage <= 1 ? 'disabled' : ''}>Назад</button><span>Страница ${state.adminCategoryPage} из ${pageCount}</span><button class="button button-secondary button-small" type="button" data-admin-category-page="${state.adminCategoryPage + 1}" ${state.adminCategoryPage >= pageCount ? 'disabled' : ''}>Далее</button></div>` : ''}
-    </section>`;
-}
-
 function renderClientDetails(client) {
   const balances = client.accounts.reduce((totals, account) => {
     totals[account.currency] = (totals[account.currency] || 0) + account.balance;
@@ -712,8 +662,10 @@ function renderClientDetails(client) {
   const history = client.accountActivities.length
     ? `<div class="client-history-list">${client.accountActivities.map((activity) => `<div class="client-history-row">
         <span>${formatDate(activity.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-        <div><strong>${escapeHtml(activity.accountName)}</strong><small>${escapeHtml(activity.description)}</small></div>
-        <span>${activity.balanceDelta === null ? '—' : `${activity.balanceDelta > 0 ? '+' : ''}${formatMoney(activity.balanceDelta, activity.currency)}`}</span>
+        <div><strong>${escapeHtml(activity.accountName)}</strong><small>${activity.action === 'ACCOUNT_CREATED' ? 'Счёт создан · стартовый баланс' : escapeHtml(activity.description)}</small></div>
+        <span>${activity.action === 'ACCOUNT_CREATED'
+          ? activity.balanceAfter == null ? '—' : formatMoney(activity.balanceAfter, activity.currency)
+          : activity.balanceDelta === null ? '—' : `${activity.balanceDelta > 0 ? '+' : ''}${formatMoney(activity.balanceDelta, activity.currency)}`}</span>
       </div>`).join('')}</div>`
     : '<div class="empty-state">Истории изменений пока нет.</div>';
 
@@ -774,6 +726,9 @@ function renderAdminClients() {
 
 function renderAuthenticated() {
   if (state.loading) return renderShell('<div class="loading">Загружаем ваш финансовый обзор…</div>');
+  if (state.user?.role === 'ADMIN' && !['overview', 'clients'].includes(state.route)) {
+    state.route = 'overview';
+  }
   let page;
   switch (state.route) {
     case 'transactions': page = renderTransactions(); break;
@@ -1069,20 +1024,11 @@ function setAuthMode(mode) {
 app.addEventListener('click', async (event) => {
   const routeButton = event.target.closest('[data-route]');
   if (routeButton) {
-    state.route = routeButton.dataset.route;
+    const requestedRoute = routeButton.dataset.route;
+    state.route = state.user?.role === 'ADMIN' && !['overview', 'clients'].includes(requestedRoute)
+      ? 'overview'
+      : requestedRoute;
     render();
-    if (state.route === 'categories' && state.user?.role === 'ADMIN') {
-      state.adminCategoryLoading = true;
-      render();
-      try {
-        await loadAdminCategories();
-      } catch (error) {
-        showToast(error.message || 'Не удалось загрузить категории.', 'error');
-      } finally {
-        state.adminCategoryLoading = false;
-        render();
-      }
-    }
     if (state.route === 'clients' && state.user?.role === 'ADMIN') {
       await refreshAdminClients();
     }
@@ -1119,22 +1065,6 @@ app.addEventListener('click', async (event) => {
       showToast(error.message || 'Не удалось загрузить данные клиента.', 'error');
     } finally {
       state.clientDetailsLoadingId = null;
-      render();
-    }
-    return;
-  }
-
-  const categoryPageButton = event.target.closest('[data-admin-category-page]');
-  if (categoryPageButton) {
-    state.adminCategoryPage = Number(categoryPageButton.dataset.adminCategoryPage);
-    state.adminCategoryLoading = true;
-    render();
-    try {
-      await loadAdminCategories();
-    } catch (error) {
-      showToast(error.message || 'Не удалось загрузить категории.', 'error');
-    } finally {
-      state.adminCategoryLoading = false;
       render();
     }
     return;
@@ -1193,8 +1123,7 @@ app.addEventListener('click', async (event) => {
     const account = state.accounts.find((item) => item.id === Number(id));
     if (account) openAccountModal(account);
   } else if (action === 'edit-category') {
-    const category = state.categories.find((item) => item.id === Number(id))
-      || state.adminCategories.find((item) => item.id === Number(id));
+    const category = state.categories.find((item) => item.id === Number(id));
     if (category) openCategoryModal(category);
   } else if (action === 'delete-transaction') {
     const item = state.transactions.find((transaction) => transaction.id === Number(id));
@@ -1203,8 +1132,7 @@ app.addEventListener('click', async (event) => {
     const item = state.accounts.find((account) => account.id === Number(id));
     deleteRecord('account', id, item?.name || 'счёт');
   } else if (action === 'delete-category') {
-    const item = state.categories.find((category) => category.id === Number(id))
-      || state.adminCategories.find((category) => category.id === Number(id));
+    const item = state.categories.find((category) => category.id === Number(id));
     deleteRecord('category', id, item?.title || 'категорию');
   }
 });
@@ -1294,11 +1222,6 @@ app.addEventListener('change', (event) => {
     state.chartCurrency = event.target.value;
     render();
   }
-  if (event.target.matches('[data-admin-category-type]')) {
-    state.adminCategoryType = event.target.value;
-    state.adminCategoryPage = 1;
-    loadAdminCategories().then(render).catch((error) => showToast(error.message || 'Не удалось загрузить категории.', 'error'));
-  }
 });
 
 modalRoot.addEventListener('change', (event) => {
@@ -1318,21 +1241,6 @@ app.addEventListener('input', (event) => {
     const nextInput = app.querySelector('[data-filter="search"]');
     nextInput?.focus();
     nextInput?.setSelectionRange(selectionStart, selectionStart);
-  }
-  if (event.target.matches('[data-admin-category-search]')) {
-    state.adminCategorySearch = event.target.value;
-    state.adminCategoryPage = 1;
-    window.clearTimeout(state.adminCategorySearchTimer);
-    state.adminCategorySearchTimer = window.setTimeout(() => {
-      state.adminCategoryLoading = true;
-      render();
-      loadAdminCategories()
-        .catch((error) => showToast(error.message || 'Не удалось загрузить категории.', 'error'))
-        .finally(() => {
-          state.adminCategoryLoading = false;
-          render();
-        });
-    }, 250);
   }
   if (event.target.matches('[data-client-search]')) {
     state.clientSearch = event.target.value;

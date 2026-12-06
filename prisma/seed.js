@@ -1,17 +1,19 @@
 import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 
 const prisma = new PrismaClient();
 
 async function main() {
+    const adminPassword = randomBytes(24).toString('hex');
+    const adminHash = await argon2.hash(adminPassword);
+    const userHash1 = await argon2.hash('RegularUser123!');
+    const userHash2 = await argon2.hash('!321resU!');
+
     await prisma.$executeRawUnsafe(
         'TRUNCATE TABLE "transactions", "categories", "accounts", "users" RESTART IDENTITY CASCADE;'
     );
-
-    const adminHash = await argon2.hash('FinanceAdmin123!');
-    const userHash1 = await argon2.hash('RegularUser123!');
-    const userHash2 = await argon2.hash('!321resU!');
 
     await prisma.user.create({
         data: {
@@ -138,7 +140,7 @@ async function main() {
 
     console.log('\nSeed завершён. Фиксированные test-ID:');
     console.log('Пользователи:');
-    console.log('  1 admin@finance.com / FinanceAdmin123!');
+    console.log(`  1 admin@finance.com / ${adminPassword}`);
     console.log('  2 brittany@gmail.com / RegularUser123!');
     console.log('  3 michael@gmail.com / !321resU!');
     console.log('Счета:');

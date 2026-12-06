@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f7f5fb" />
+  <meta name="description" content="Настройки профиля cash." />
+  <title>Профиль — cash</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/profile.js" defer></script>
+</head>
+
+<body>
+  <main class="profile-page">
+    <section class="profile-card" aria-labelledby="profile-title">
+      <a class="profile-back" href="/">← Вернуться в обзор</a>
+      <div class="profile-brand"><span class="brand-mark">$</span><span>cash</span></div>
+      <h1 id="profile-title">Редактирование профиля</h1>
+      <p class="profile-intro">Измените имя, email или пароль для входа.</p>
+
+      <div class="profile-feedback" id="profile-feedback" role="status" aria-live="polite" hidden></div>
+
+      <form class="form-grid profile-form" id="profile-form">
+        <div class="form-field">
+          <label for="profile-name">Имя</label>
+          <input id="profile-name" name="name" autocomplete="name" required minlength="1" />
+        </div>
+        <div class="form-field">
+          <label for="profile-email">Электронная почта</label>
+          <input id="profile-email" name="email" type="email" autocomplete="email" required />
+        </div>
+
+        <div class="profile-divider"></div>
+        <div class="profile-section-heading">
+          <h2>Смена пароля</h2>
+          <p>Оставьте поля пустыми, если не хотите менять пароль.</p>
+        </div>
+        <div class="form-field">
+          <label for="current-password">Текущий пароль</label>
+          <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" />
+        </div>
+        <div class="form-field">
+          <label for="new-password">Новый пароль</label>
+          <input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" />
+        </div>
+        <div class="form-field">
+          <label for="confirm-password">Повторите новый пароль</label>
+          <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" />
+        </div>
+        <div class="profile-actions">
+          <a class="button button-secondary" href="/">Отмена</a>
+          <button class="button button-primary" type="submit" id="profile-submit">Сохранить изменения</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+
+</html>

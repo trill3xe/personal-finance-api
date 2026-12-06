@@ -94,3 +94,67 @@ export async function loginUser({ email, password }) {
   const token = signToken(safeUser);
   return { user: safeUser, token };
 }
+
+export async function updateUserProfile(currentUser, payload = {}) {
+  const name = typeof payload.name === 'string' ? payload.name.trim() : '';
+  const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
+  const newPassword = payload.newPassword;
+  const errors = {};
+
+  if (!name) errors.name = 'Укажите имя';
+  if (!email || !EMAIL_REGEX.test(email)) errors.email = 'Укажите корректный email';
+  if (newPassword !== undefined && newPassword !== '' && (typeof newPassword !== 'string' || newPassword.length < 8)) {
+    errors.newPassword = 'Пароль должен содержать минимум 8 символов';
+  }
+
+  if (Object.keys(errors).length > 0) {
+    throw ApiError.badRequest('Проверьте данные профиля', errors);
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: currentUser.id },
+  });
+  if (!user) {
+    throw ApiError.notFound('Пользователь не найден');
+  }
+
+  const changingPassword = typeof newPassword === 'string' && newPassword.length > 0;
+  let passwordHash;
+  if (changingPassword) {
+    if (typeof payload.currentPassword !== 'string' || !payload.currentPassword) {
+      throw ApiError.badRequest('Введите текущий пароль', { currentPassword: 'Обязательное поле' });
+    }
+    if (!await argon2.verify(user.passwordHash, payload.currentPassword)) {
+      throw ApiError.badRequest('Текущий пароль указан неверно', { currentPassword: 'Проверьте пароль' });
+    }
+    passwordHash = await argon2.hash(newPassword);
+  }
+
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (existing && existing.id !== user.id) {
+    throw ApiError.conflict('Пользователь с таким email уже зарегистрирован', {
+      email: 'Этот email уже используется',
+    });
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      name,
+      email,
+      ...(passwordHash ? { passwordHash } : {}),
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      createdAt: true,
+    },
+  });
+
+  return { user: updatedUser, token: signToken(updatedUser) };
+}
