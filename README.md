@@ -124,6 +124,19 @@ npm start
 npm run dev
 ```
 
+### Тесты API
+
+Тесты запускаются через Supertest и встроенный Node.js test runner. В PowerShell укажите подключение к тестовой базе и секрет для JWT:
+
+```bash
+$env:DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/personal_finance_test?schema=public"
+$env:JWT_SECRET = "test-secret"
+npx prisma migrate deploy
+npm test
+```
+
+База `personal_finance_test` должна быть заранее создана. Укажите свои PostgreSQL credentials в `DATABASE_URL`; миграции применяются вручную командой `npx prisma migrate deploy`.
+
 Проверка сервера:
 
 ```http
