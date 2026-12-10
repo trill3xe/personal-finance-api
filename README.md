@@ -83,7 +83,15 @@ erDiagram
     ACCOUNT ||--o{ ACCOUNT_ACTIVITY : tracks
 ```
 
-Подробнее: [docs/er-diagram.md](docs/er-diagram.md).
+### Связи
+
+- `Account.userId -> User.id` с каскадным удалением.
+- `Category.userId -> User.id` с каскадным удалением; поле может быть `NULL` для системной категории.
+- `Transaction.userId -> User.id` с каскадным удалением.
+- `Transaction.accountId -> Account.id` с каскадным удалением.
+- `Transaction.categoryId -> Category.id` с запретом удаления категории, которая используется в операциях.
+- `AccountActivity.accountId -> Account.id` с `SET NULL`, чтобы история сохранялась после удаления счёта.
+- `AccountActivity.userId -> User.id` с каскадным удалением.
 
 ## Быстрый запуск
 
@@ -379,8 +387,6 @@ prisma/
   migrations/   Миграции PostgreSQL
   schema.prisma Описание моделей и связей
   seed.js       Тестовые данные
-docs/
-  er-diagram.md ER-диаграмма
 ```
 
 Не публикуйте `.env`, реальные пароли, JWT-токены и каталог `node_modules`.
